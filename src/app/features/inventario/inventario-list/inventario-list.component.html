@@ -1,0 +1,83 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="success">
+    <ion-title class="font-black text-white text-2xl tracking-wide mt-2">Mi Despensa</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="abrirAgregar()">
+        <ion-icon [icon]="iconAdd" class="text-white text-3xl"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding" style="--background: #f3f4f6;">
+
+  <ion-refresher slot="fixed" (ionRefresh)="cargar($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  @if (cargando) {
+  <div class="flex justify-center items-center h-full mt-20">
+    <ion-spinner name="crescent" color="success"></ion-spinner>
+  </div>
+  } @else if (mensajeError) {
+  <div class="flex flex-col items-center justify-center mt-20 text-center">
+    <ion-icon [icon]="iconAlert" class="text-red-500 text-5xl mb-2"></ion-icon>
+    <p class="text-gray-700 font-medium mb-4">{{ mensajeError }}</p>
+    <ion-button color="success" (click)="cargar()">
+      <ion-icon [icon]="iconRefresh" slot="start"></ion-icon>
+      Reintentar
+    </ion-button>
+  </div>
+  } @else if (items.length === 0) {
+  <div class="flex flex-col items-center justify-center mt-20 text-center px-6">
+    <ion-icon [icon]="iconBag" class="text-gray-400 text-6xl mb-3"></ion-icon>
+    <h2 class="text-xl font-black text-gray-800">Tu despensa está vacía</h2>
+    <p class="text-gray-500 mb-4">Agrega ingredientes para empezar a cocinar.</p>
+    <ion-button color="success" shape="round" (click)="abrirAgregar()">
+      <ion-icon [icon]="iconAdd" slot="start"></ion-icon>
+      Agregar ingrediente
+    </ion-button>
+  </div>
+  } @else {
+  <div>
+    @for (item of items; track item.ingredienteId) {
+    @let dias = diasRestantes(item.fechaCaducidad);
+
+    <div class="bg-white border border-gray-200 rounded-2xl shadow-sm p-3 mb-3 flex items-center">
+
+      @if (item.imagenUrl) {
+      <img [src]="item.imagenUrl"
+           [alt]="item.nombreIngrediente || 'ingrediente'"
+           class="w-14 h-14 object-cover rounded-xl mr-3" />
+      } @else {
+      <div class="w-14 h-14 rounded-xl bg-green-100 flex items-center justify-center mr-3">
+        <ion-icon [icon]="iconBag" class="text-green-600 text-2xl"></ion-icon>
+      </div>
+      }
+
+      <div class="flex-1">
+        <h3 class="font-bold text-gray-900 capitalize">
+          {{ item.nombreIngrediente || 'Ingrediente #' + item.ingredienteId }}
+        </h3>
+        <p class="text-sm text-gray-600 font-medium">
+          {{ item.cantidad }} {{ item.unidadDeMedida }}
+        </p>
+
+        @if (item.esPerecedero && dias !== null) {
+        <ion-badge [color]="colorCaducidad(item.fechaCaducidad)" class="mt-1">
+          @if (dias < 0) {
+          Vencido
+          } @else if (dias === 0) {
+          Vence hoy
+          } @else {
+          Vence en {{ dias }} día(s)
+          }
+        </ion-badge>
+        }
+      </div>
+
+    </div>
+    }
+  </div>
+  }
+</ion-content>

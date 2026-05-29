@@ -1,0 +1,13 @@
+/* Evita que el autocompletado de Chrome arruine el fondo oscuro del input nativo */
+ion-input {
+  &::part(native) {
+    &:-webkit-autofill,
+    &:-webkit-autofill:hover,
+    &:-webkit-autofill:focus,
+    &:-webkit-autofill:active {
+      -webkit-box-shadow: 0 0 0 30px #111827 inset !important; /* Gris oscuro 900 de Tailwind */
+      -webkit-text-fill-color: white !important;
+      transition: background-color 5000s ease-in-out 0s;
+    }
+  }
+}

@@ -1,0 +1,128 @@
+<!--<ion-header class="ion-no-border">
+  <ion-toolbar color="success">
+    <ion-title class="font-black text-white text-2xl tracking-wide mt-2">Descubrir Recetas</ion-title>
+  </ion-toolbar>
+
+  <ion-toolbar color="success">
+    <ion-searchbar animated="true"
+                   mode="ios"
+                   placeholder="¿Qué vas a cocinar hoy?"
+                   (ionInput)="buscarReceta($event)"
+                   class="bg-white rounded-xl mb-2 text-black">
+    </ion-searchbar>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding" style="--background: #f3f4f6;">
+
+  @if (cargando) {
+  <div class="flex justify-center items-center h-full mt-10">
+    <ion-spinner name="crescent" color="success"></ion-spinner>
+  </div>
+  } @else {
+  <div>
+    @for (receta of recetasFiltradas; track receta.recetaId) {
+    <ion-card class="mb-5 bg-white border border-gray-200 rounded-2xl shadow-md cursor-pointer"
+              (click)="abrirReceta(receta.recetaId)">
+
+      <img [src]="receta.imagenUrl || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=500'"
+           alt="Imagen receta"
+           class="h-48 w-full object-cover" />
+
+      <ion-card-header>
+        <ion-card-subtitle class="text-green-600 font-bold uppercase tracking-wider text-xs">
+          @if (receta.esVegano) { 100% Vegano }
+          @else if (receta.esVegetariano) { Vegetariano }
+          @else if (receta.esSinGluten) { Sin Gluten }
+          @else { Receta Tradicional }
+        </ion-card-subtitle>
+
+        <ion-card-title class="text-xl font-black text-gray-900 mt-1">
+          {{ receta.titulo }}
+        </ion-card-title>
+      </ion-card-header>
+
+      <ion-card-content class="text-gray-600 pb-4 font-medium">
+        <div class="flex items-center gap-4 mt-2">
+          <span class="flex items-center">
+            <ion-icon [icon]="iconTime" class="mr-1 text-green-500"></ion-icon>
+            {{ receta.tiempoMinutos }} min
+          </span>
+          <span class="flex items-center">
+            <ion-icon [icon]="iconFlame" class="mr-1 text-green-500"></ion-icon>
+            {{ receta.tiempoMinutos > 60 ? 'Media' : 'Fácil' }}
+          </span>
+        </div>
+      </ion-card-content>
+
+    </ion-card>
+    }
+  </div>
+  }
+</ion-content>-->
+<ion-header class="ion-no-border">
+  <ion-toolbar color="success">
+    <ion-title class="font-black text-white text-2xl tracking-wide mt-2">Descubrir Recetas</ion-title>
+  </ion-toolbar>
+
+  <ion-toolbar color="success">
+    <ion-searchbar animated="true"
+                   mode="ios"
+                   debounce="500"
+                   placeholder="Buscar receta..."
+                   (ionInput)="buscarReceta($event)"
+                   class="bg-white rounded-xl mb-2 text-black">
+    </ion-searchbar>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding" style="--background: #f3f4f6;">
+
+  @if (cargando && recetas.length === 0) {
+  <div class="flex justify-center items-center h-full mt-10">
+    <ion-spinner name="crescent" color="success"></ion-spinner>
+  </div>
+  } @else {
+  <div>
+    @for (receta of recetas; track receta.recetaId) {
+    <ion-card class="mb-5 bg-white border border-gray-200 rounded-2xl shadow-md cursor-pointer"
+              (click)="abrirReceta(receta.recetaId)">
+
+      <img [src]="receta.imagenUrl || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=500'"
+           alt="Imagen receta"
+           class="h-48 w-full object-cover" />
+
+      <ion-card-header>
+        <ion-card-subtitle class="text-green-600 font-bold uppercase tracking-wider text-xs">
+          @if (receta.esVegano) { 100% Vegano }
+          @else if (receta.esVegetariano) { Vegetariano }
+          @else if (receta.esSinGluten) { Sin Gluten }
+          @else { Receta Tradicional }
+        </ion-card-subtitle>
+
+        <ion-card-title class="text-xl font-black text-gray-900 mt-1">
+          {{ receta.titulo }}
+        </ion-card-title>
+      </ion-card-header>
+
+      <ion-card-content class="text-gray-600 pb-4 font-medium">
+        <div class="flex items-center gap-4 mt-2">
+          <span class="flex items-center">
+            <ion-icon [icon]="iconTime" class="mr-1 text-green-500"></ion-icon>
+            {{ receta.tiempoMinutos }} min
+          </span>
+          <span class="flex items-center">
+            <ion-icon [icon]="iconFlame" class="mr-1 text-green-500"></ion-icon>
+            {{ receta.tiempoMinutos > 60 ? 'Media' : 'Fácil' }}
+          </span>
+        </div>
+      </ion-card-content>
+    </ion-card>
+    }
+  </div>
+
+  <ion-infinite-scroll (ionInfinite)="cargarMasRecetas($event)" [disabled]="!hayMasRecetas">
+    <ion-infinite-scroll-content loadingSpinner="bubbles" loadingText="Cargando más recetas..."></ion-infinite-scroll-content>
+  </ion-infinite-scroll>
+  }
+</ion-content>
