@@ -1,78 +1,66 @@
-<ion-content class="ion-padding">
-  <div class="flex flex-col justify-center items-center min-h-full">
+<ion-content class="ion-padding fondo-auth">
+  <app-auth-card titulo="Iniciar Sesión" subtitulo="Ingresa a tu cuenta para continuar.">
 
-    <ion-card class="w-full max-w-md bg-gray-900 border border-gray-800 rounded-2xl shadow-2xl">
+    @if (mensajeError(); as mensaje) {
+    <app-mensaje-alerta [mensaje]="mensaje" />
+    }
 
-      <ion-card-header class="text-center pb-0 mt-4">
-        <ion-card-title class="text-2xl font-bold text-white">Iniciar Sesión</ion-card-title>
-        <ion-card-subtitle class="text-gray-400 mt-1">Ingresa a tu cuenta para continuar.</ion-card-subtitle>
-      </ion-card-header>
+    <form [formGroup]="loginForm" (ngSubmit)="iniciarSesion()">
 
-      <ion-card-content class="pt-6">
+      <div class="mb-5">
+        <ion-input label="Correo electrónico"
+                   labelPlacement="stacked"
+                   fill="outline"
+                   color="danger"
+                   mode="md"
+                   formControlName="email"
+                   type="email"
+                   inputmode="email"
+                   autocomplete="email"
+                   placeholder="tucorreo@ejemplo.com"
+                   errorText="Ingresa un correo válido."
+                   class="text-white">
+          <ion-icon slot="start" [icon]="iconMail" class="text-gray-400 mr-3 ml-2"></ion-icon>
+        </ion-input>
+      </div>
 
-        @if (mensajeError(); as mensaje) {
-        <div class="flex items-center p-3 mb-6 text-sm text-red-400 bg-red-900/30 border border-red-800 rounded-lg">
-          <ion-icon [icon]="iconAlert" class="mr-2 text-xl"></ion-icon>
-          <span class="font-bold">{{ mensaje }}</span>
+      <div class="mb-6">
+        <div class="flex justify-end mb-2">
+          <a routerLink="/auth/recuperar" class="text-xs text-red-500 font-semibold no-underline">
+            ¿Olvidaste tu contraseña?
+          </a>
         </div>
-        }
-
-        <form [formGroup]="loginForm" (ngSubmit)="iniciarSesion()">
-
-          <div class="mb-5">
-            <ion-input label="Correo electrónico"
-                       labelPlacement="stacked"
-                       fill="outline"
-                       color="danger"
-                       mode="md"
-                       formControlName="email"
-                       type="email"
-                       autocomplete="email"
-                       placeholder="tucorreo@ejemplo.com"
-                       class="text-white">
-              <ion-icon slot="start" [icon]="iconPerson" class="text-gray-400 mr-3 ml-2"></ion-icon>
-            </ion-input>
-          </div>
-
-          <div class="mb-6">
-            <div class="flex justify-end mb-2">
-              <a routerLink="/auth/recuperar" class="text-xs text-red-500 font-semibold no-underline">
-                ¿Olvidaste tu contraseña?
-              </a>
-            </div>
-            <ion-input label="Contraseña"
-                       labelPlacement="stacked"
-                       fill="outline"
-                       color="danger"
-                       mode="md"
-                       [type]="verClave() ? 'text' : 'password'"
-                       autocomplete="current-password"
-                       formControlName="password"
-                       placeholder="••••••••"
-                       class="text-white">
-              <ion-icon slot="start" [icon]="iconLock" class="text-gray-400 mr-3 ml-2"></ion-icon>
-              <ion-button fill="clear" slot="end" (click)="verClave.set(!verClave())" class="m-0">
-                <ion-icon slot="icon-only" [icon]="verClave() ? iconEyeOff : iconEye" class="text-gray-400"></ion-icon>
-              </ion-button>
-            </ion-input>
-          </div>
-
-          <ion-button expand="block" color="danger" type="submit" class="font-bold h-12 rounded-lg mt-2" [disabled]="loginForm.invalid || cargando()">
-            @if (cargando()) {
-            <ion-spinner name="crescent" class="mr-2"></ion-spinner> Iniciando...
-            } @else {
-            <ion-icon [icon]="iconLogin" slot="start"></ion-icon> Iniciar Sesión
-            }
+        <ion-input label="Contraseña"
+                   labelPlacement="stacked"
+                   fill="outline"
+                   color="danger"
+                   mode="md"
+                   [type]="verClave() ? 'text' : 'password'"
+                   autocomplete="current-password"
+                   formControlName="password"
+                   placeholder="••••••••"
+                   class="text-white">
+          <ion-icon slot="start" [icon]="iconLock" class="text-gray-400 mr-3 ml-2"></ion-icon>
+          <ion-button fill="clear" slot="end" (click)="verClave.set(!verClave())" class="m-0" aria-label="Mostrar contraseña">
+            <ion-icon slot="icon-only" [icon]="verClave() ? iconEyeOff : iconEye" class="text-gray-400"></ion-icon>
           </ion-button>
+        </ion-input>
+      </div>
 
-        </form>
+      <ion-button expand="block" color="danger" type="submit" class="font-bold h-12 rounded-lg mt-2" [disabled]="loginForm.invalid || cargando()">
+        @if (cargando()) {
+        <ion-spinner name="crescent" class="mr-2"></ion-spinner> Iniciando...
+        } @else {
+        <ion-icon [icon]="iconLogin" slot="start"></ion-icon> Iniciar Sesión
+        }
+      </ion-button>
 
-        <div class="text-center mt-6 pt-4 border-t border-gray-800">
-          <span class="text-xs text-gray-400">¿No tienes cuenta? </span>
-          <a routerLink="/auth/registro" class="text-xs text-red-500 font-bold no-underline">Regístrate aquí</a>
-        </div>
+    </form>
 
-      </ion-card-content>
-    </ion-card>
-  </div>
+    <div class="text-center mt-6 pt-4 border-t border-gray-800">
+      <span class="text-xs text-gray-400">¿No tienes cuenta? </span>
+      <a routerLink="/auth/registro" class="text-xs text-red-500 font-bold no-underline">Regístrate aquí</a>
+    </div>
+
+  </app-auth-card>
 </ion-content>

@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-03 · Rama revisada: `claude/affectionate-goodall-lhx731` (commit `8633d38`)
 
-> **Actualización (etapas 1 y 2 completadas):** ver la sección [Estado tras las etapas 1 y 2](#9-estado-tras-las-etapas-1-y-2) al final. Las secciones 1 a 8 describen el código tal como estaba antes de los cambios.
+> **Actualización (etapas 1 a 3 completadas):** ver las secciones [9](#9-estado-tras-las-etapas-1-y-2) y [10](#10-etapa-3-autenticación-completa-y-perfil) al final. Las secciones 1 a 8 describen el código tal como estaba antes de los cambios.
 
 ## 1. Resumen
 
@@ -177,10 +177,92 @@ Observaciones sobre el contrato:
 4. `CORS AllowAll` y `AdminController` (`robar-recetas`, `reajustar-medidas`) quedan abiertos sin autenticación.
 
 ### Endpoints disponibles que el front aún no usa
-`POST /Cocina/preparar` (completar receta: descuenta la despensa y suma puntos) · `GET /Cocina/evaluar-faltantes/{recetaId}` · `POST /ListaCompra/agregar-faltantes` · `GET /Historial/usuario/{id}` · `GET /Receta/top` · `POST /Receta/buscar-avanzado` · `POST /Comunidad/valorar` · `POST /Comunidad/reportar` · `POST /Comentario` y `GET /Comentario/receta/{id}` · `GET/POST /PerfilSalud/...` (perfil de salud, consumo diario y resumen de calorías) · `GET /usuario/perfil/{id}` y `PUT /usuario/editar` (el servicio ya existe en el front).
+~~`POST /Cocina/preparar`~~ · ~~`GET /Cocina/evaluar-faltantes/{recetaId}`~~ (en uso desde la etapa 4) · `POST /ListaCompra/agregar-faltantes` · `GET /Historial/usuario/{id}` · `GET /Receta/top` · `POST /Receta/buscar-avanzado` · `POST /Comunidad/valorar` · `POST /Comunidad/reportar` · `POST /Comentario` y `GET /Comentario/receta/{id}` · `GET/POST /PerfilSalud/...` (perfil de salud, consumo diario y resumen de calorías) · `GET /usuario/perfil/{id}` y `PUT /usuario/editar` (el servicio ya existe en el front).
 
 ### Pendiente para las siguientes etapas
-- **Etapa 3:** pantallas de registro, verificación y recuperación de contraseña (los métodos de `AuthService` ya están tipados y probados). Perfil completo desde la API.
-- **Etapa 4:** bugs del buscador de ingredientes y del listado de recetas, fechas de caducidad (UTC frente a hora local), "Completar receta" con `/Cocina/preparar`, y un tema visual unificado (hoy la barra de pestañas se ve oscura en dispositivos en modo oscuro).
+- ~~**Etapa 3:** registro, verificación, recuperación de contraseña y perfil completo~~ → hecho, ver sección 10.
+- ~~**Etapa 4:**~~ → hecho, ver sección 11. Bugs del buscador de ingredientes y del listado de recetas, fechas de caducidad (UTC frente a hora local), "Completar receta" con `/Cocina/preparar`, y un tema visual unificado (hoy la barra de pestañas se ve oscura en dispositivos en modo oscuro).
 - **Etapa 5:** Capacitor (Android/iOS) y guardar la sesión en almacenamiento seguro.
 - **Bundle:** el build standalone de Ionic deja todos los componentes usados en el bundle inicial (1,06 MB, unos 207 kB transferidos). Para una app que carga desde el dispositivo es aceptable. Si se vuelve un problema, se pueden usar componentes standalone con la carga diferida de `IonicModule`.
+
+## 10. Etapa 3: autenticación completa y perfil
+
+### Qué se agregó
+| Pantalla | Ruta | Endpoints |
+|---|---|---|
+| Registro | `/auth/registro` | `POST /usuario/create` |
+| Verificación de cuenta | `/auth/verificacion?email=` | `POST /usuario/verificar`, `POST /usuario/reenviar-codigo` |
+| Recuperar contraseña (2 pasos) | `/auth/recuperar` | `POST /usuario/forgot-password`, `POST /usuario/reset-password` |
+| Perfil (nivel, rango, estadísticas) | `/tabs/perfil` | `GET /usuario/perfil/{id}` |
+| Editar perfil (modal) | — | `PUT /usuario/editar` |
+
+Flujos:
+- **Registro → verificación → login:** el correo viaja precargado en cada paso.
+- **Login con cuenta sin verificar (403):** lleva a la verificación con un aviso.
+- **Reenvío de código:** queda bloqueado 60 s después de cada envío.
+- **Perfil:** se refresca cada vez que se abre la pestaña o se desliza hacia abajo, y sincroniza el nombre y los puntos de la sesión.
+
+Reglas del front:
+- Contraseña de al menos 8 caracteres, con letras y números (`core/utils/validadores.ts`).
+- Código de 6 dígitos.
+- Correo validado sin los espacios que agrega el autocompletado.
+- Límites de largo iguales a los de la base de datos.
+
+### Hallazgos en el backend (complementan la sección 9)
+1. **La API no valida la contraseña** (ni largo ni complejidad). El front exige 8 caracteres con letras y números, pero la regla debe estar también en la API.
+2. **`PUT /usuario/editar` sobrescribe el teléfono** y `GET /usuario/perfil` no lo devuelve. Si el usuario solo cambia su nombre, el teléfono queda en `null`. El front lo advierte en el formulario. Solución en la API: devolver `TelefonoPrefijo/TelefonoNumero` en `PerfilUsuarioDTO`, o no tocar el teléfono cuando viene `null`.
+3. **Los códigos se generan con `new Random()`**, que no es criptográficamente seguro, y **no hay límite de intentos**. Un código de 6 dígitos que vive 15 minutos se puede adivinar por fuerza bruta. Recomendación: `RandomNumberGenerator.GetInt32(100000, 1000000)`, un límite de intentos por código y rate limiting en `verificar`, `reset-password` y `login`.
+4. **Enumeración de cuentas:** `reenviar-codigo` y `verificar` responden "Usuario no encontrado", lo que revela si un correo está registrado. `forgot-password` sí lo hace bien (responde siempre lo mismo).
+5. **El `ResetToken` se guarda en texto plano** en la tabla de usuarios. Convendría guardar su hash.
+
+## 11. Etapa 4: buscadores, fechas, cocinar y tema
+
+### Qué se corrigió
+**Buscador de ingredientes (modal "Agregar a despensa")**
+- Antes había dos flujos de búsqueda que competían: texto y categoría se pisaban, y una respuesta lenta podía reemplazar a una más nueva.
+- Ahora hay un solo flujo con `switchMap`: la respuesta vieja se descarta.
+- El texto espera 400 ms; el cambio de categoría busca al instante.
+- Texto y categoría se combinan.
+- No se consulta la API con menos de 2 letras (la API lo exige), y se explica por qué.
+- Un error de red ya no deja el buscador muerto: se muestra el error y la siguiente búsqueda funciona.
+
+**Listado de recetas**
+- Una búsqueda nueva cancela la anterior.
+- Si falla una página, `paginaActual` no avanza y el siguiente scroll la reintenta (antes se saltaba la página).
+- Hay estados de error con "Reintentar" y de lista vacía ("Sin resultados" / "Aún no hay recetas").
+
+**Fechas de caducidad (UTC frente a hora local)**
+- Antes, la fecha se enviaba con `toISOString()`. En Chile (UTC-3), un ingrediente guardado de noche quedaba con el día siguiente, y `"2026-12-07T00:00:00"` se mostraba como el 6.
+- Ahora las fechas viajan como `YYYY-MM-DD` local (`core/utils/fechas.ts`), y los días restantes se cuentan por calendario.
+- La despensa muestra "Vence hoy", "Vence mañana", "Venció ayer", "Vence en N días" y la fecha corta.
+- Los tests pasan en UTC, en `America/Santiago` y en UTC+14.
+
+**Completar receta**
+- Al abrir una receta se consulta `GET /Cocina/evaluar-faltantes/{id}`. Se muestra si tienes todo y se marca ✓ o ✗ en cada ingrediente. Si la consulta falla, la receta se ve igual.
+- "Completar receta" llama a `POST /Cocina/preparar`.
+- Si faltan ingredientes, la confirmación lo advierte.
+- Al terminar, se muestran los puntos ganados y el consumo de la despensa, se suman los puntos a la sesión y se vuelve a evaluar la despensa.
+- Si la API responde 400 (p. ej. "Stock insuficiente de 'leche'…"), se muestra ese mensaje y la receta no queda como completada.
+- Se quitó el botón de favoritos: la API no tiene endpoint para eso y el botón solo cambiaba de color.
+
+**Unidades**
+- `core/utils/unidades.ts` traduce los plurales del catálogo antes de enviarlos: "Unidades" pasa a "unidad", "Manojos" a "manojo", "Porciones" a "porción" y "Pizcas" a "pizca" (ver hallazgo 1).
+- Al agregar frutas y verduras se sugiere "Unidades"; para el resto, "Gramos".
+
+**Tema visual**
+- Solo tema claro: se quitó `dark.system.css`. En teléfonos en modo oscuro, la barra de pestañas y las listas se veían negras sobre pantallas blancas.
+- `color-scheme: light` en `index.html`.
+- Las pantallas de autenticación comparten el fondo `.fondo-auth`. El override global `--ion-background-color: #121212` ya no oscurece el resto de la app.
+- Las recetas sin foto usan un placeholder local (`public/img/receta-placeholder.svg`) en vez de una URL externa.
+
+### Hallazgos en el backend (complementan las secciones 9 y 10)
+1. **`ConversionesMedidas` no reconoce los plurales de su propio catálogo:** "Unidades", "Manojos", "Porciones" y "Pizcas" (los devuelve `/Catalogos/unidades-medida`). La conversión cae al caso por defecto y guarda la cantidad como gramos: "3 Unidades" de huevo quedan como 3 g en vez de 150 g. El front ya envía el singular, pero la API debería normalizar (minúsculas, sin plural) o el catálogo debería usar los nombres que el conversor entiende.
+2. **Los lotes solo se fusionan si `FechaCaducidad` es exactamente igual.** Si llega una fecha con hora (como hacía el front antes), cada ingreso crea un lote aparte. Conviene comparar solo `.Date`.
+3. **`/Cocina/preparar` consume lotes vencidos** (FEFO sin filtrar `EstaVencido`). Se puede "cocinar" con ingredientes vencidos y `evaluar-faltantes` los cuenta como disponibles. Decidir si es intencional; si no, excluirlos o avisar.
+4. **No existen favoritos** en la API (ni tabla ni endpoint). Si se quieren, hay que diseñarlos.
+5. **`ListaCompra` no tiene `GET`:** se puede agregar faltantes (`POST /ListaCompra/agregar-faltantes`), pero no hay forma de leer la lista. Esto bloquea la pantalla de lista de compras.
+
+### Pendiente
+- **Etapa 5:** Capacitor (Android/iOS) y sesión en almacenamiento seguro.
+- **Funciones nuevas:** lista de compras (cuando exista el `GET`), historial de recetas cocinadas (`GET /Historial/usuario/{id}`), perfil de salud y calorías, comunidad.
+

@@ -1,23 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import {
-  IonButton,
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
-  IonCardSubtitle,
-  IonCardTitle,
-  IonContent,
-  IonIcon,
-  IonInput,
-  IonSpinner
-} from '@ionic/angular/standalone';
-import { alertCircle, eyeOffOutline, eyeOutline, lockClosedOutline, logInOutline, personCircleOutline } from 'ionicons/icons';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { IonButton, IonContent, IonIcon, IonInput, IonSpinner } from '@ionic/angular/standalone';
+import { eyeOffOutline, eyeOutline, lockClosedOutline, logInOutline, mailOutline } from 'ionicons/icons';
 
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { mensajeDeError } from '../../../core/utils/http-error';
+import { correoValido } from '../../../core/utils/validadores';
+import { MensajeAlertaComponent } from '../../../shared/components/mensaje-alerta/mensaje-alerta.component';
+import { AuthCardComponent } from '../components/auth-card/auth-card.component';
 
 @Component({
   selector: 'app-login',
@@ -25,26 +17,23 @@ import { mensajeDeError } from '../../../core/utils/http-error';
     ReactiveFormsModule,
     RouterLink,
     IonContent,
-    IonCard,
-    IonCardHeader,
-    IonCardTitle,
-    IonCardSubtitle,
-    IonCardContent,
     IonIcon,
     IonInput,
     IonButton,
-    IonSpinner
+    IonSpinner,
+    AuthCardComponent,
+    MensajeAlertaComponent
   ],
-  templateUrl: './login.component.html',
-  styleUrl: './login.component.scss'
+  templateUrl: './login.component.html'
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly loginForm = this.fb.group({
-    email: ['', [Validators.required, Validators.email]],
+    email: ['', [Validators.required, correoValido]],
     password: ['', Validators.required]
   });
 
@@ -52,20 +41,29 @@ export class LoginComponent {
   readonly mensajeError = signal<string | null>(null);
   readonly verClave = signal(false);
 
-  protected readonly iconPerson = personCircleOutline;
+  protected readonly iconMail = mailOutline;
   protected readonly iconLock = lockClosedOutline;
   protected readonly iconEye = eyeOutline;
   protected readonly iconEyeOff = eyeOffOutline;
   protected readonly iconLogin = logInOutline;
-  protected readonly iconAlert = alertCircle;
+
+  ngOnInit(): void {
+    // Tras registrarse, verificar o recuperar la contraseña llegamos con ?email=
+    const email = this.route.snapshot.queryParamMap.get('email');
+    if (email) {
+      this.loginForm.controls.email.setValue(email);
+    }
+  }
 
   iniciarSesion(): void {
     if (this.loginForm.invalid || this.cargando()) return;
 
     this.cargando.set(true);
     this.mensajeError.set(null);
+    const { password } = this.loginForm.getRawValue();
+    const email = this.loginForm.controls.email.value.trim();
 
-    this.authService.login(this.loginForm.getRawValue()).subscribe({
+    this.authService.login({ email, password }).subscribe({
       next: () => {
         this.cargando.set(false);
         this.router.navigate(['/tabs/recetas'], { replaceUrl: true });
@@ -74,9 +72,8 @@ export class LoginComponent {
         this.cargando.set(false);
 
         if (err instanceof HttpErrorResponse && err.status === 403) {
-          // Cuenta sin verificar.
-          // TODO (etapa 3): navegar a /auth/verificacion con el correo.
-          this.mensajeError.set(mensajeDeError(err, 'Debes verificar tu correo antes de ingresar.'));
+          // Cuenta sin verificar: llevamos al usuario a ingresar su código.
+          this.router.navigate(['/auth/verificacion'], { queryParams: { email, pendiente: 1 } });
           return;
         }
 

@@ -20,6 +20,13 @@ export class AuthStore {
     this._usuario.set(datos);
   }
 
+  /** Actualiza datos de la sesión (p. ej. nombre o puntos) sin tocar el token. */
+  actualizarDatos(cambios: Partial<Pick<UsuarioSesion, 'nombre' | 'puntos'>>): void {
+    const actual = this._usuario();
+    if (!actual) return;
+    this.setUsuario({ ...actual, ...cambios });
+  }
+
   limpiarSesion(): void {
     localStorage.removeItem(CLAVE_SESION);
     this._usuario.set(null);

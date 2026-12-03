@@ -17,12 +17,13 @@ import {
   IonToolbar
 } from '@ionic/angular/standalone';
 import {
+  alertCircleOutline,
   arrowBackOutline,
+  checkmarkCircle,
   checkmarkCircleOutline,
   checkmarkDoneOutline,
+  closeCircle,
   flameOutline,
-  heart,
-  heartOutline,
   leafOutline,
   listOutline,
   nutritionOutline,
@@ -30,9 +31,12 @@ import {
   timeOutline
 } from 'ionicons/icons';
 
-import { RecetaDetalle } from '../../../core/models';
+import { EvaluacionFaltantes, RecetaDetalle, ResultadoCocina } from '../../../core/models';
+import { CocinaService } from '../../../core/services/cocina/cocina.service';
 import { RecetaService } from '../../../core/services/receta/receta.service';
 import { NotificacionService } from '../../../core/services/ui/notificacion.service';
+import { AuthStore } from '../../../core/store/auth.store';
+import { mensajeDeError } from '../../../core/utils/http-error';
 import { IMAGEN_RECETA_POR_DEFECTO, dificultadReceta, etiquetaDieta } from '../receta.utils';
 import { parsearInstrucciones } from './parsear-instrucciones';
 
@@ -60,14 +64,20 @@ export class RecetaDetalleComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly recetaService = inject(RecetaService);
+  private readonly cocinaService = inject(CocinaService);
+  private readonly authStore = inject(AuthStore);
   private readonly alertCtrl = inject(AlertController);
   private readonly notificacion = inject(NotificacionService);
 
   readonly receta = signal<RecetaDetalle | null>(null);
   readonly cargando = signal(true);
   readonly mensajeError = signal<string | null>(null);
-  readonly favorita = signal(false);
   readonly recetaCompletada = signal(false);
+  readonly cocinando = signal(false);
+
+  /** Disponibilidad en la despensa (null mientras no se evalúa o si falló). */
+  readonly evaluacion = signal<EvaluacionFaltantes | null>(null);
+  readonly idsFaltantes = computed(() => new Set(this.evaluacion()?.faltantes.map((f) => f.ingredienteId) ?? []));
 
   /** Pasos obtenidos de `instrucciones` y su estado de check. */
   readonly pasos = signal<string[]>([]);
@@ -77,7 +87,11 @@ export class RecetaDetalleComponent implements OnInit {
   readonly pasosHechos = computed(() => this.pasosCompletados().filter(Boolean).length);
   readonly progreso = computed(() => (this.totalPasos() === 0 ? 0 : this.pasosHechos() / this.totalPasos()));
   readonly puedeCompletar = computed(
-    () => this.totalPasos() > 0 && this.pasosHechos() === this.totalPasos() && !this.recetaCompletada()
+    () =>
+      this.totalPasos() > 0 &&
+      this.pasosHechos() === this.totalPasos() &&
+      !this.recetaCompletada() &&
+      !this.cocinando()
   );
   readonly dificultad = computed(() => {
     const receta = this.receta();
@@ -94,10 +108,11 @@ export class RecetaDetalleComponent implements OnInit {
   protected readonly iconFlame = flameOutline;
   protected readonly iconPorciones = restaurantOutline;
   protected readonly iconVegano = leafOutline;
-  protected readonly iconHeart = heart;
-  protected readonly iconHeartOutline = heartOutline;
   protected readonly iconList = listOutline;
   protected readonly iconCheck = checkmarkCircleOutline;
+  protected readonly iconDisponible = checkmarkCircle;
+  protected readonly iconFalta = closeCircle;
+  protected readonly iconAviso = alertCircleOutline;
   protected readonly iconDone = checkmarkDoneOutline;
   protected readonly iconNutrition = nutritionOutline;
 
@@ -125,6 +140,7 @@ export class RecetaDetalleComponent implements OnInit {
         this.pasos.set(pasos);
         this.pasosCompletados.set(pasos.map(() => false));
         this.cargando.set(false);
+        this.evaluarDespensa(id);
       },
       error: (err: unknown) => {
         console.error('Error al cargar el detalle de la receta', err);
@@ -134,35 +150,84 @@ export class RecetaDetalleComponent implements OnInit {
     });
   }
 
+  /** Consulta qué ingredientes faltan. Es informativo: si falla, la receta se muestra igual. */
+  private evaluarDespensa(recetaId: number): void {
+    const usuarioId = this.authStore.usuario()?.usuarioId;
+    if (!usuarioId) return;
+
+    this.cocinaService.evaluarFaltantes(recetaId, usuarioId).subscribe({
+      next: (evaluacion) => this.evaluacion.set(evaluacion),
+      error: (err: unknown) => {
+        console.warn('No se pudo evaluar la despensa', err);
+        this.evaluacion.set(null);
+      }
+    });
+  }
+
   togglePaso(index: number): void {
     this.pasosCompletados.update((estado) => estado.map((hecho, i) => (i === index ? !hecho : hecho)));
   }
 
   async completarReceta(): Promise<void> {
+    const faltan = this.evaluacion()?.faltantes.length ?? 0;
     const alert = await this.alertCtrl.create({
       header: '¿Receta completada?',
-      message: 'Se descontarán los ingredientes de tu despensa.',
+      message:
+        faltan > 0
+          ? `Según tu despensa te faltan ${faltan} ingrediente(s). Si continúas, la app intentará descontar lo que tengas.`
+          : 'Se descontarán los ingredientes de tu despensa.',
       buttons: [
         { text: 'Cancelar', role: 'cancel' },
-        { text: 'Confirmar', handler: () => this.confirmarCompletado() }
+        { text: 'Confirmar', handler: () => this.cocinar() }
       ]
     });
     await alert.present();
   }
 
-  private async confirmarCompletado(): Promise<void> {
-    // TODO (etapa 4): integrar con POST /Cocina/preparar, que descuenta
-    // la despensa y suma puntos. Hoy solo cambia el estado local.
-    this.recetaCompletada.set(true);
-    await this.notificacion.exito('¡Receta completada! 🎉');
+  /** POST /Cocina/preparar: descuenta la despensa y suma puntos. */
+  private cocinar(): void {
+    const receta = this.receta();
+    const usuarioId = this.authStore.usuario()?.usuarioId;
+    if (!receta || !usuarioId) return;
+
+    this.cocinando.set(true);
+    this.cocinaService.preparar({ usuarioId, recetaId: receta.recetaId }).subscribe({
+      next: (resultado) => {
+        this.cocinando.set(false);
+        this.recetaCompletada.set(true);
+        this.sumarPuntos(resultado);
+        this.mostrarResultado(resultado);
+        this.evaluarDespensa(receta.recetaId);
+      },
+      error: (err: unknown) => {
+        this.cocinando.set(false);
+        // Ej.: "Stock insuficiente de 'huevo'. Requieres 150g y tienes 50g."
+        this.notificacion.error(mensajeDeError(err, 'No pudimos registrar la receta. Intenta de nuevo.'));
+      }
+    });
+  }
+
+  private sumarPuntos(resultado: ResultadoCocina): void {
+    const puntos = this.authStore.usuario()?.puntos ?? 0;
+    this.authStore.actualizarDatos({ puntos: puntos + resultado.puntosObtenidos });
+  }
+
+  private async mostrarResultado(resultado: ResultadoCocina): Promise<void> {
+    const consumo = resultado.resumenInventario
+      .map((d) => `• ${d.ingrediente}: −${d.cantidadRequeridaGramos} g (quedan ${d.stockRestanteGramos} g)`)
+      .join('\n');
+
+    const alert = await this.alertCtrl.create({
+      header: '¡Receta completada! 🎉',
+      subHeader: `+${resultado.puntosObtenidos} puntos`,
+      message: [resultado.mensaje, consumo].filter(Boolean).join('\n\n'),
+      cssClass: 'alerta-multilinea',
+      buttons: ['Genial']
+    });
+    await alert.present();
   }
 
   volver(): void {
     this.router.navigate(['/tabs/recetas']);
-  }
-
-  toggleFavorita(): void {
-    // TODO: integrar con el endpoint de favoritos cuando exista.
-    this.favorita.update((valor) => !valor);
   }
 }

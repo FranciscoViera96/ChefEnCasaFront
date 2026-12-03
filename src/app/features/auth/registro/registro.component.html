@@ -1,0 +1,88 @@
+<ion-content class="ion-padding fondo-auth">
+  <app-auth-card titulo="Crear cuenta" subtitulo="Únete a Chef en Casa.">
+
+    @if (mensajeError(); as mensaje) {
+    <app-mensaje-alerta [mensaje]="mensaje" />
+    }
+
+    <form [formGroup]="form" (ngSubmit)="registrar()">
+
+      <div class="mb-4">
+        <ion-input label="Nombre" labelPlacement="stacked" fill="outline" color="danger" mode="md"
+                   formControlName="nombre" autocomplete="name" placeholder="Tu nombre"
+                   [counter]="true" [maxlength]="100"
+                   errorText="Ingresa tu nombre." class="text-white">
+          <ion-icon slot="start" [icon]="iconPersona" class="text-gray-400 mr-3 ml-2"></ion-icon>
+        </ion-input>
+      </div>
+
+      <div class="mb-4">
+        <ion-input label="Correo electrónico" labelPlacement="stacked" fill="outline" color="danger" mode="md"
+                   formControlName="email" type="email" inputmode="email" autocomplete="email"
+                   placeholder="tucorreo@ejemplo.com"
+                   errorText="Ingresa un correo válido." class="text-white">
+          <ion-icon slot="start" [icon]="iconMail" class="text-gray-400 mr-3 ml-2"></ion-icon>
+        </ion-input>
+      </div>
+
+      <div class="mb-4 flex gap-2">
+        <ion-input label="Prefijo" labelPlacement="stacked" fill="outline" color="danger" mode="md"
+                   formControlName="telefonoPrefijo" inputmode="tel" autocomplete="tel-country-code"
+                   errorText="Inválido" class="text-white basis-1/3">
+        </ion-input>
+        <ion-input label="Teléfono (opcional)" labelPlacement="stacked" fill="outline" color="danger" mode="md"
+                   formControlName="telefonoNumero" type="tel" inputmode="numeric" autocomplete="tel-national"
+                   placeholder="912345678"
+                   errorText="Solo números (6 a 15 dígitos)." class="text-white flex-1">
+          <ion-icon slot="start" [icon]="iconTelefono" class="text-gray-400 mr-3 ml-2"></ion-icon>
+        </ion-input>
+      </div>
+
+      <div class="mb-4">
+        <ion-input label="Contraseña" labelPlacement="stacked" fill="outline" color="danger" mode="md"
+                   formControlName="password" [type]="verClave() ? 'text' : 'password'" autocomplete="new-password"
+                   placeholder="••••••••"
+                   helperText="Mínimo 8 caracteres, con letras y números."
+                   [errorText]="mensajeContrasena(form.controls.password.errors) ?? ''" class="text-white">
+          <ion-icon slot="start" [icon]="iconLock" class="text-gray-400 mr-3 ml-2"></ion-icon>
+          <ion-button fill="clear" slot="end" (click)="verClave.set(!verClave())" class="m-0" aria-label="Mostrar contraseña">
+            <ion-icon slot="icon-only" [icon]="verClave() ? iconEyeOff : iconEye" class="text-gray-400"></ion-icon>
+          </ion-button>
+        </ion-input>
+      </div>
+
+      <div class="mb-1">
+        <ion-input label="Confirmar contraseña" labelPlacement="stacked" fill="outline" color="danger" mode="md"
+                   formControlName="confirmarPassword" [type]="verClave() ? 'text' : 'password'" autocomplete="new-password"
+                   placeholder="••••••••" errorText="Confirma tu contraseña." class="text-white">
+          <ion-icon slot="start" [icon]="iconLock" class="text-gray-400 mr-3 ml-2"></ion-icon>
+        </ion-input>
+      </div>
+      @if (form.hasError('noCoinciden') && form.controls.confirmarPassword.touched) {
+      <p class="text-xs text-red-400 mb-3 ml-1">Las contraseñas no coinciden.</p>
+      }
+
+      <div class="my-5">
+        <ion-checkbox formControlName="policiesAccepted" color="danger" labelPlacement="end" justify="start"
+                      class="checkbox-multilinea text-gray-300 text-sm">
+          Acepto los términos y la política de privacidad
+        </ion-checkbox>
+      </div>
+
+      <ion-button expand="block" color="danger" type="submit" class="font-bold h-12 rounded-lg"
+                  [disabled]="form.invalid || cargando()">
+        @if (cargando()) {
+        <ion-spinner name="crescent" class="mr-2"></ion-spinner> Creando cuenta...
+        } @else {
+        <ion-icon [icon]="iconRegistro" slot="start"></ion-icon> Crear cuenta
+        }
+      </ion-button>
+    </form>
+
+    <div class="text-center mt-6 pt-4 border-t border-gray-800">
+      <span class="text-xs text-gray-400">¿Ya tienes cuenta? </span>
+      <a routerLink="/auth/login" class="text-xs text-red-500 font-bold no-underline">Inicia sesión</a>
+    </div>
+
+  </app-auth-card>
+</ion-content>

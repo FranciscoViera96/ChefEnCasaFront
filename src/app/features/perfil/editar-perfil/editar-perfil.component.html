@@ -1,0 +1,46 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="success">
+    <ion-buttons slot="start">
+      <ion-button (click)="cerrar()" aria-label="Cerrar">
+        <ion-icon [icon]="iconCerrar" class="text-white text-2xl"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title class="font-black text-white text-xl tracking-wide">Editar perfil</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding" style="--background: #f3f4f6;">
+  <form [formGroup]="form" (ngSubmit)="guardar()" class="bg-white rounded-2xl shadow-sm p-4">
+
+    <div class="mb-4">
+      <ion-input label="Nombre" labelPlacement="stacked" fill="outline" color="success" mode="md"
+                 formControlName="nombre" autocomplete="name" [counter]="true" [maxlength]="100"
+                 errorText="Ingresa tu nombre.">
+      </ion-input>
+    </div>
+
+    <div class="flex gap-2">
+      <ion-input label="Prefijo" labelPlacement="stacked" fill="outline" color="success" mode="md"
+                 formControlName="telefonoPrefijo" inputmode="tel" errorText="Inválido" class="basis-1/3">
+      </ion-input>
+      <ion-input label="Teléfono" labelPlacement="stacked" fill="outline" color="success" mode="md"
+                 formControlName="telefonoNumero" type="tel" inputmode="numeric" placeholder="912345678"
+                 errorText="Solo números (6 a 15 dígitos)." class="flex-1">
+      </ion-input>
+    </div>
+    <!-- La API no devuelve el teléfono guardado y lo reemplaza al editar. -->
+    <ion-note class="block text-xs mt-2">
+      No podemos mostrar tu teléfono actual. Ingrésalo de nuevo; si lo dejas vacío, se eliminará.
+    </ion-note>
+
+    <ion-button expand="block" color="success" type="submit" class="font-bold mt-6"
+                [disabled]="form.invalid || guardando()">
+      @if (guardando()) {
+      <ion-spinner name="crescent"></ion-spinner>
+      } @else {
+      <ion-icon [icon]="iconGuardar" slot="start"></ion-icon>
+      Guardar cambios
+      }
+    </ion-button>
+  </form>
+</ion-content>

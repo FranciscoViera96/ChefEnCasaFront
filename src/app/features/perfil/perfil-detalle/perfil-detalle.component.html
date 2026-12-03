@@ -1,18 +1,73 @@
 <ion-header class="ion-no-border">
   <ion-toolbar color="success">
     <ion-title class="font-black text-white text-2xl tracking-wide mt-2">Mi Perfil</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="editarPerfil()" aria-label="Editar perfil">
+        <ion-icon [icon]="iconEditar" class="text-white text-2xl"></ion-icon>
+      </ion-button>
+    </ion-buttons>
   </ion-toolbar>
 </ion-header>
 
 <ion-content class="ion-padding" style="--background: #f3f4f6;">
-  @if (usuario(); as usuario) {
+  <ion-refresher slot="fixed" (ionRefresh)="cargarPerfil($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  <!-- Cabecera: datos del perfil o, mientras carga, los de la sesión -->
   <div class="bg-white rounded-2xl shadow-sm p-6 flex flex-col items-center text-center">
     <ion-icon [icon]="iconPerfil" class="text-green-600 text-7xl mb-2"></ion-icon>
-    <h2 class="text-2xl font-black text-gray-900">{{ usuario.nombre }}</h2>
-    <p class="text-gray-500">{{ usuario.email }}</p>
+    <h2 class="text-2xl font-black text-gray-900">{{ perfil()?.nombre ?? sesion()?.nombre }}</h2>
+    <p class="text-gray-500">{{ perfil()?.email ?? sesion()?.email }}</p>
+
+    @if (perfil(); as perfil) {
     <div class="flex items-center mt-3 text-green-700 font-bold">
-      <ion-icon [icon]="iconPuntos" class="mr-1"></ion-icon>
-      {{ usuario.puntos }} puntos
+      <ion-icon [icon]="iconRango" class="mr-1"></ion-icon>
+      {{ perfil.rango }}
+    </div>
+    }
+  </div>
+
+  @if (cargando() && !perfil()) {
+  <div class="flex justify-center mt-8">
+    <ion-spinner name="crescent" color="success"></ion-spinner>
+  </div>
+  } @else if (mensajeError() && !perfil()) {
+  <div class="flex flex-col items-center mt-8 text-center">
+    <p class="text-gray-700 font-medium mb-3">{{ mensajeError() }}</p>
+    <ion-button color="success" (click)="cargarPerfil()">
+      <ion-icon [icon]="iconReintentar" slot="start"></ion-icon>
+      Reintentar
+    </ion-button>
+  </div>
+  } @else if (perfil(); as perfil) {
+
+  <!-- Nivel -->
+  <div class="bg-white rounded-2xl shadow-sm p-4 mt-4">
+    <div class="flex justify-between items-baseline mb-2">
+      <span class="font-black text-gray-900 text-lg">Nivel {{ perfil.nivel }}</span>
+      <span class="flex items-center text-green-700 font-bold">
+        <ion-icon [icon]="iconPuntos" class="mr-1"></ion-icon>
+        {{ perfil.puntos }} pts
+      </span>
+    </div>
+    <ion-progress-bar [value]="progreso()" color="success" class="rounded-full h-2"></ion-progress-bar>
+    <p class="text-xs text-gray-500 mt-2">
+      Te faltan {{ perfil.puntosParaSiguienteNivel }} puntos para el nivel {{ perfil.nivel + 1 }}.
+    </p>
+  </div>
+
+  <!-- Estadísticas -->
+  <div class="grid grid-cols-2 gap-3 mt-4">
+    <div class="bg-white rounded-2xl shadow-sm p-4 flex flex-col items-center">
+      <ion-icon [icon]="iconComentarios" class="text-green-600 text-2xl"></ion-icon>
+      <span class="text-2xl font-black text-gray-900 mt-1">{{ perfil.totalComentarios }}</span>
+      <span class="text-xs text-gray-500">Comentarios</span>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm p-4 flex flex-col items-center">
+      <ion-icon [icon]="iconLikes" class="text-green-600 text-2xl"></ion-icon>
+      <span class="text-2xl font-black text-gray-900 mt-1">{{ perfil.totalLikesDados }}</span>
+      <span class="text-xs text-gray-500">Me gusta dados</span>
     </div>
   </div>
   }
