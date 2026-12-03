@@ -40,7 +40,7 @@ src/app/
 │   ├── store/                      # estado global con signals (sesión)
 │   ├── interceptors/               # JWT y manejo de 401
 │   ├── guards/                     # authGuard / invitadoGuard
-│   ├── utils/                      # funciones puras de negocio (caducidad, fechas, unidades, errores)
+│   ├── utils/                      # funciones puras de negocio (caducidad, fechas, unidades, nutrición, errores)
 │   └── layout/tabs/                # navegación por pestañas
 ├── shared/components/              # componentes de UI reutilizables entre features
 └── features/<feature>/             # pantallas; cada una con su <feature>.routes.ts
@@ -48,7 +48,7 @@ src/app/
     ├── recetas/     listado, detalle, completar receta (descuenta la despensa)
     ├── inventario/  despensa, agregar ingredientes
     ├── comunidad/   (próximamente)
-    └── perfil/      perfil (nivel, rango), edición de datos, cierre de sesión
+    └── perfil/      perfil (nivel, rango), mi salud (calorías, dieta, alergias), edición de datos, cierre de sesión
 ```
 
 ### Convenciones
@@ -64,4 +64,5 @@ src/app/
 
 ## Documentación
 
-- [`docs/ANALISIS_INICIAL.md`](docs/ANALISIS_INICIAL.md): análisis inicial, estado actual y plan por etapas.
+- [`docs/ANALISIS_INICIAL.md`](docs/ANALISIS_INICIAL.md): análisis inicial y estado de cada etapa.
+- [`docs/HOJA_DE_RUTA.md`](docs/HOJA_DE_RUTA.md): lo que falta, por etapas (Recomendados, despensa, nutrición, app nativa).

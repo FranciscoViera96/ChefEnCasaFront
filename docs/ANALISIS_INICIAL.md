@@ -263,6 +263,36 @@ Reglas del front:
 5. **`ListaCompra` no tiene `GET`:** se puede agregar faltantes (`POST /ListaCompra/agregar-faltantes`), pero no hay forma de leer la lista. Esto bloquea la pantalla de lista de compras.
 
 ### Pendiente
-- **Etapa 5:** Capacitor (Android/iOS) y sesión en almacenamiento seguro.
-- **Funciones nuevas:** lista de compras (cuando exista el `GET`), historial de recetas cocinadas (`GET /Historial/usuario/{id}`), perfil de salud y calorías, comunidad.
+Ver [`HOJA_DE_RUTA.md`](HOJA_DE_RUTA.md).
+
+## 12. Etapa 5: perfil de salud y filtros
+
+### Qué se agregó
+| Pantalla | Ruta | Endpoints |
+|---|---|---|
+| Mi salud | `/tabs/perfil/salud` | `GET /PerfilSalud/{id}`, `POST /PerfilSalud/actualizar`, `GET /Ingredientes/buscar` (alergias) |
+| Tarjeta "Mi salud" en el perfil | `/tabs/perfil` | `GET /PerfilSalud/{id}` |
+| Listado de recetas filtrado | `/tabs/recetas` | `GET /Receta?usuarioId=` |
+
+- **Cálculo** (`core/utils/nutricion.ts`, igual que `CalculadoraNutricional.cs` en la API):
+  - IMC y su clasificación OMS.
+  - TMB con Mifflin-St Jeor.
+  - Calorías de mantención (el máximo diario) con el factor de actividad.
+  - Meta diaria: −500 kcal para bajar de peso, sin bajar de 1200 (mujeres) o 1500 (hombres); +300 kcal para ganar masa.
+  - Macros: proteína por kg, grasas al 25 % y carbohidratos el resto.
+  - El front solo muestra una vista previa; los valores guardados los calcula la API. Los tests de ambos lados usan los mismos casos.
+- **Dieta:** vegana (implica vegetariana), vegetariana, sin gluten y sin lácteos.
+- **Alergias:** se buscan en el catálogo. La API agrega por su cuenta las variantes ("leche" → "leche descremada") y solo devuelve las que eligió el usuario.
+- **Listado de recetas:** muestra "Según tu perfil: Vegana · 2 alergias" con un enlace para cambiarlo. Si el usuario cambia su dieta o alergias, la lista se recarga al volver a la pestaña.
+
+### Cambios en la API ([chefencasa-back#1](https://github.com/FranciscoViera96/chefencasa-back/pull/1))
+- `PerfilSalud` agrega sexo, fecha de nacimiento, nivel de actividad y calorías de mantención (con migración).
+- El backend calcula IMC, TMB, calorías y macros. El cliente ya no envía esos valores y los datos fuera de rango responden 400.
+- La expansión de alergias compara palabras completas, sin tildes ni plurales: "leche" ya no oculta recetas con lechuga.
+- Se corrigieron las unidades en plural (hallazgo 1 de la sección 11).
+- Proyecto de tests xUnit y CI con `dotnet build` y `dotnet test`.
+
+### Pendiente o a decidir
+- `GET /PerfilSalud/{id}` responde **404** cuando el usuario no tiene perfil. Funciona (el front lo trata como "sin perfil"), pero el navegador lo registra como error. Se podría responder `200` con `null`.
+- El perfil tiene condiciones médicas (diabetes, hipertensión, colesterol) que la API guarda pero no usa: las recetas no tienen datos de azúcar ni sodio para filtrar. Por eso no se muestran.
 
