@@ -3,7 +3,9 @@
   "version": 1,
   "cli": {
     "packageManager": "npm",
-    "schematicCollections": ["@ionic/angular-toolkit"]
+    "schematicCollections": [
+      "@ionic/angular-toolkit"
+    ]
   },
   "newProjectRoot": "projects",
   "projects": {
@@ -79,13 +81,9 @@
                 "with": "src/environments/environment.prod.ts"
               }
             ],
-            "server": "src/main.server.ts",
-            "outputMode": "server",
-            "security": {
-              "allowedHosts": []
-            },
-            "ssr": {
-              "entry": "src/server.ts"
+            "outputPath": {
+              "base": "www",
+              "browser": ""
             }
           },
           "configurations": {

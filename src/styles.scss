@@ -2,15 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* --- ESTILOS NATIVOS CORE DE IONIC --- */
-@import "@ionic/angular/css/core.css";
-@import "@ionic/angular/css/normalize.css";
-@import "@ionic/angular/css/structure.css";
-@import "@ionic/angular/css/typography.css";
-@import "@ionic/angular/css/display.css";
-@import "@ionic/angular/css/padding.css";
-@import "@ionic/angular/css/flex-utils.css";
-@import "@ionic/angular/css/text-alignment.css";
+/* Los CSS de Ionic se cargan desde angular.json (styles), no se repiten aquí. */
 
 /* Forzamos el fondo oscuro de Ionic para la app entera */
 body {
