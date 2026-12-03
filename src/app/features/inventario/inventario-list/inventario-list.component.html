@@ -15,20 +15,20 @@
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
-  @if (cargando) {
+  @if (cargando()) {
   <div class="flex justify-center items-center h-full mt-20">
     <ion-spinner name="crescent" color="success"></ion-spinner>
   </div>
-  } @else if (mensajeError) {
+  } @else if (mensajeError(); as mensaje) {
   <div class="flex flex-col items-center justify-center mt-20 text-center">
     <ion-icon [icon]="iconAlert" class="text-red-500 text-5xl mb-2"></ion-icon>
-    <p class="text-gray-700 font-medium mb-4">{{ mensajeError }}</p>
+    <p class="text-gray-700 font-medium mb-4">{{ mensaje }}</p>
     <ion-button color="success" (click)="cargar()">
       <ion-icon [icon]="iconRefresh" slot="start"></ion-icon>
       Reintentar
     </ion-button>
   </div>
-  } @else if (items.length === 0) {
+  } @else if (items().length === 0) {
   <div class="flex flex-col items-center justify-center mt-20 text-center px-6">
     <ion-icon [icon]="iconBag" class="text-gray-400 text-6xl mb-3"></ion-icon>
     <h2 class="text-xl font-black text-gray-800">Tu despensa está vacía</h2>
@@ -40,7 +40,7 @@
   </div>
   } @else {
   <div>
-    @for (item of items; track item.ingredienteId) {
+    @for (item of items(); track item.almacenId) {
     @let dias = diasRestantes(item.fechaCaducidad);
 
     <div class="bg-white border border-gray-200 rounded-2xl shadow-sm p-3 mb-3 flex items-center">
@@ -59,8 +59,9 @@
         <h3 class="font-bold text-gray-900 capitalize">
           {{ item.nombreIngrediente || 'Ingrediente #' + item.ingredienteId }}
         </h3>
+        <!-- La API normaliza la cantidad a gramos o mililitros. -->
         <p class="text-sm text-gray-600 font-medium">
-          {{ item.cantidad }} {{ item.unidadDeMedida }}
+          {{ item.cantidadEnGramosOMl }} g/ml
         </p>
 
         @if (item.esPerecedero && dias !== null) {

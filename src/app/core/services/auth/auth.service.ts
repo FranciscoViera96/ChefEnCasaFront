@@ -1,64 +1,60 @@
-import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
-import { AuthStore } from '../../store/auth.store';
+import { Injectable, inject } from '@angular/core';
+import { Observable, catchError, finalize, map, of, tap } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import {
+  LoginRequest,
+  LoginResponse,
+  MensajeResponse,
+  RegistroRequest,
+  ResetPasswordRequest,
+  VerificarCuentaRequest
+} from '../../models';
+import { AuthStore } from '../../store/auth.store';
 
-@Injectable({
-  providedIn: 'root'
-})
+/** Autenticación y ciclo de vida de la cuenta (UsuarioController). */
+@Injectable({ providedIn: 'root' })
 export class AuthService {
-  private apiUrl = `${environment.apiUrl}/usuario`;
+  private readonly http = inject(HttpClient);
+  private readonly authStore = inject(AuthStore);
+  private readonly apiUrl = `${environment.apiUrl}/usuario`;
 
-  private authStore = inject(AuthStore);
-  private http = inject(HttpClient);
+  /** Inicia sesión y guarda la sesión en el store. 403 = cuenta sin verificar. */
+  login(credenciales: LoginRequest): Observable<LoginResponse> {
+    return this.http
+      .post<LoginResponse>(`${this.apiUrl}/login`, credenciales)
+      .pipe(tap((sesion) => this.authStore.setUsuario(sesion)));
+  }
 
-  login(credenciales: any): Observable<any> {
-    // Mapeamos lo que el HTML manda a lo que el Backend pide (LoginRequestDTO)
-    const payload = {
-      email: credenciales.username,
-      password: credenciales.password
-    };
-
-    return this.http.post<any>(`${this.apiUrl}/login`, payload).pipe(
-      tap(response => {
-        // Actualizamos el Store con el DTO de ChefEnCasa
-        this.authStore.setUsuario({
-          usuarioId: response.usuarioId,
-          nombre: response.nombre,
-          email: response.email,
-          puntos: response.puntos,
-          token: response.token
-        });
-      })
+  /**
+   * Revoca el token en el backend y limpia la sesión local.
+   * La limpieza local ocurre siempre, aunque el backend falle.
+   */
+  logout(): Observable<void> {
+    return this.http.post<unknown>(`${this.apiUrl}/logout`, {}).pipe(
+      map(() => undefined),
+      catchError(() => of(undefined)),
+      finalize(() => this.authStore.limpiarSesion())
     );
   }
 
-  estaAutenticado(): boolean {
-    return this.authStore.estaLogueado();
+  registrar(datos: RegistroRequest): Observable<MensajeResponse> {
+    return this.http.post<MensajeResponse>(`${this.apiUrl}/create`, datos);
   }
 
-  logout(): void {
-    // Le avisamos al backend que revoque el token en la tabla ACCESOS_USUARIOS
-    this.http.post(`${this.apiUrl}/logout`, {}).subscribe({
-      next: () => this.authStore.limpiarSesion(),
-      error: () => this.authStore.limpiarSesion() // Forzamos la limpieza local aunque el backend falle
-    });
+  verificarCuenta(datos: VerificarCuentaRequest): Observable<MensajeResponse> {
+    return this.http.post<MensajeResponse>(`${this.apiUrl}/verificar`, datos);
   }
 
-  registrar(nuevoUsuario: any): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/create`, nuevoUsuario);
+  reenviarCodigo(email: string): Observable<MensajeResponse> {
+    return this.http.post<MensajeResponse>(`${this.apiUrl}/reenviar-codigo`, { email });
   }
 
-  reenviarCodigo(email: string) {
-    return this.http.post(`${this.apiUrl}/reenviar-codigo`, { email });
+  solicitarCodigoRecuperacion(email: string): Observable<MensajeResponse> {
+    return this.http.post<MensajeResponse>(`${this.apiUrl}/forgot-password`, { email });
   }
 
-  solicitarCodigoRecuperacion(email: string) {
-    return this.http.post(`${this.apiUrl}/forgot-password`, { email });
-  }
-
-  resetearContrasena(payload: any) {
-    return this.http.post(`${this.apiUrl}/reset-password`, payload);
+  resetearContrasena(datos: ResetPasswordRequest): Observable<MensajeResponse> {
+    return this.http.post<MensajeResponse>(`${this.apiUrl}/reset-password`, datos);
   }
 }

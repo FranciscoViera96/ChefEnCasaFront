@@ -1,11 +1,10 @@
-import { Component, signal } from '@angular/core';
+import { Component } from '@angular/core';
+import { IonApp, IonRouterOutlet } from '@ionic/angular/standalone';
 
 @Component({
   selector: 'app-root',
+  imports: [IonApp, IonRouterOutlet],
   templateUrl: './app.html',
-  standalone: false,
   styleUrl: './app.scss'
 })
-export class App {
-  protected readonly title = signal('ChefEnCasaFront');
-}
+export class App {}

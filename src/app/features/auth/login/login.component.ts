@@ -1,77 +1,86 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
-import { AuthService } from '../../../core/services/auth/auth.service';
-import { AuthStore } from '../../../core/store/auth.store';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, inject, signal } from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import {
+  IonButton,
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardSubtitle,
+  IonCardTitle,
+  IonContent,
+  IonIcon,
+  IonInput,
+  IonSpinner
+} from '@ionic/angular/standalone';
+import { alertCircle, eyeOffOutline, eyeOutline, lockClosedOutline, logInOutline, personCircleOutline } from 'ionicons/icons';
 
-// 1. Importamos los íconos
-import { personCircleOutline, lockClosedOutline, eyeOutline, eyeOffOutline, logInOutline, alertCircle } from 'ionicons/icons';
+import { AuthService } from '../../../core/services/auth/auth.service';
+import { mensajeDeError } from '../../../core/utils/http-error';
 
 @Component({
   selector: 'app-login',
-  standalone: false,
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    IonContent,
+    IonCard,
+    IonCardHeader,
+    IonCardTitle,
+    IonCardSubtitle,
+    IonCardContent,
+    IonIcon,
+    IonInput,
+    IonButton,
+    IonSpinner
+  ],
   templateUrl: './login.component.html',
-  styleUrls: ['./login.component.scss']
+  styleUrl: './login.component.scss'
 })
-export class LoginComponent implements OnInit {
-  loginForm: FormGroup;
-  cargando: boolean = false;
-  mensajeError: string | null = null;
-  verClave: boolean = false;
+export class LoginComponent {
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
 
-  private authStore = inject(AuthStore);
+  readonly loginForm = this.fb.group({
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', Validators.required]
+  });
 
-  // 2. LA MAGIA: Exponemos los íconos crudos al HTML (Bypass del error de red)
-  iconPerson = personCircleOutline;
-  iconLock = lockClosedOutline;
-  iconEye = eyeOutline;
-  iconEyeOff = eyeOffOutline;
-  iconLogin = logInOutline;
-  iconAlert = alertCircle;
+  readonly cargando = signal(false);
+  readonly mensajeError = signal<string | null>(null);
+  readonly verClave = signal(false);
 
-  constructor(
-    private fb: FormBuilder,
-    private authService: AuthService,
-    private router: Router
-  ) {
+  protected readonly iconPerson = personCircleOutline;
+  protected readonly iconLock = lockClosedOutline;
+  protected readonly iconEye = eyeOutline;
+  protected readonly iconEyeOff = eyeOffOutline;
+  protected readonly iconLogin = logInOutline;
+  protected readonly iconAlert = alertCircle;
 
-    this.loginForm = this.fb.group({
-      username: ['', Validators.required],
-      password: ['', Validators.required]
-    });
-  }
+  iniciarSesion(): void {
+    if (this.loginForm.invalid || this.cargando()) return;
 
-  ngOnInit() {
-    this.authStore.limpiarSesion();
-  }
+    this.cargando.set(true);
+    this.mensajeError.set(null);
 
-  iniciarSesion() {
-    if (this.loginForm.invalid) return;
-
-    this.cargando = true;
-    this.mensajeError = null;
-
-    this.authService.login(this.loginForm.value).subscribe({
-      next: (res: any) => {
-        this.cargando = false;
-        console.log('Ingreso autorizado.', res);
-        this.router.navigate(['/tabs/recetas']);
+    this.authService.login(this.loginForm.getRawValue()).subscribe({
+      next: () => {
+        this.cargando.set(false);
+        this.router.navigate(['/tabs/recetas'], { replaceUrl: true });
       },
-      error: (err: any) => {
-        this.cargando = false;
+      error: (err: unknown) => {
+        this.cargando.set(false);
 
-        if (err.status === 403) {
-          this.mensajeError = 'Cuenta no verificada. Redirigiendo...';
-          setTimeout(() => {
-            this.router.navigate(['/verificacion'], {
-              queryParams: { u: this.loginForm.get('username')?.value }
-            });
-          }, 1500);
+        if (err instanceof HttpErrorResponse && err.status === 403) {
+          // Cuenta sin verificar.
+          // TODO (etapa 3): navegar a /auth/verificacion con el correo.
+          this.mensajeError.set(mensajeDeError(err, 'Debes verificar tu correo antes de ingresar.'));
           return;
         }
 
-        this.mensajeError = err.error?.message || 'Credenciales inválidas o servidor desconectado.';
-        // Ya NO navegamos a /tabs/recetas en caso de error
+        this.mensajeError.set(mensajeDeError(err, 'Credenciales inválidas o servidor desconectado.'));
       }
     });
   }

@@ -1,47 +1,39 @@
-import { Injectable, signal, computed, PLATFORM_ID, inject } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
+import { Injectable, computed, signal } from '@angular/core';
+import { UsuarioSesion } from '../models';
 
-export interface UsuarioSesion {
-  usuarioId: string;
-  nombre: string;
-  email: string;
-  puntos: number;
-  token: string;
-}
+const CLAVE_SESION = 'chef_sesion';
 
-@Injectable({
-  providedIn: 'root'
-})
+/**
+ * Estado de la sesión del usuario, persistido en localStorage.
+ * TODO (Capacitor): migrar a @capacitor/preferences o almacenamiento seguro.
+ */
+@Injectable({ providedIn: 'root' })
 export class AuthStore {
-  private _usuario = signal<UsuarioSesion | null>(null);
+  private readonly _usuario = signal<UsuarioSesion | null>(leerSesionGuardada());
 
-  usuario = this._usuario.asReadonly();
-  estaLogueado = computed(() => !!this._usuario());
+  readonly usuario = this._usuario.asReadonly();
+  readonly token = computed(() => this._usuario()?.token ?? null);
+  readonly estaLogueado = computed(() => !!this._usuario());
 
-  // Inyectamos el ID de la plataforma (Servidor o Navegador)
-  private platformId = inject(PLATFORM_ID);
-
-  constructor() {
-    // MAGIA SSR: Solo buscamos en localStorage si estamos corriendo en el navegador web
-    if (isPlatformBrowser(this.platformId)) {
-      const sesionGuardada = localStorage.getItem('chef_sesion');
-      if (sesionGuardada) {
-        this._usuario.set(JSON.parse(sesionGuardada));
-      }
-    }
-  }
-
-  setUsuario(datos: UsuarioSesion) {
-    if (isPlatformBrowser(this.platformId)) {
-      localStorage.setItem('chef_sesion', JSON.stringify(datos));
-    }
+  setUsuario(datos: UsuarioSesion): void {
+    localStorage.setItem(CLAVE_SESION, JSON.stringify(datos));
     this._usuario.set(datos);
   }
 
-  limpiarSesion() {
-    if (isPlatformBrowser(this.platformId)) {
-      localStorage.removeItem('chef_sesion');
-    }
+  limpiarSesion(): void {
+    localStorage.removeItem(CLAVE_SESION);
     this._usuario.set(null);
+  }
+}
+
+function leerSesionGuardada(): UsuarioSesion | null {
+  try {
+    const guardada = localStorage.getItem(CLAVE_SESION);
+    if (!guardada) return null;
+    const sesion = JSON.parse(guardada) as Partial<UsuarioSesion>;
+    return sesion?.token && sesion.usuarioId ? (sesion as UsuarioSesion) : null;
+  } catch {
+    localStorage.removeItem(CLAVE_SESION);
+    return null;
   }
 }

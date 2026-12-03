@@ -1,1 +1,29 @@
-<p>perfil-detalle works!</p>
+<ion-header class="ion-no-border">
+  <ion-toolbar color="success">
+    <ion-title class="font-black text-white text-2xl tracking-wide mt-2">Mi Perfil</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding" style="--background: #f3f4f6;">
+  @if (usuario(); as usuario) {
+  <div class="bg-white rounded-2xl shadow-sm p-6 flex flex-col items-center text-center">
+    <ion-icon [icon]="iconPerfil" class="text-green-600 text-7xl mb-2"></ion-icon>
+    <h2 class="text-2xl font-black text-gray-900">{{ usuario.nombre }}</h2>
+    <p class="text-gray-500">{{ usuario.email }}</p>
+    <div class="flex items-center mt-3 text-green-700 font-bold">
+      <ion-icon [icon]="iconPuntos" class="mr-1"></ion-icon>
+      {{ usuario.puntos }} puntos
+    </div>
+  </div>
+  }
+
+  <ion-button expand="block" color="danger" fill="outline" class="mt-6 font-bold"
+              [disabled]="cerrandoSesion()" (click)="cerrarSesion()">
+    @if (cerrandoSesion()) {
+    <ion-spinner name="crescent"></ion-spinner>
+    } @else {
+    <ion-icon [icon]="iconSalir" slot="start"></ion-icon>
+    Cerrar sesión
+    }
+  </ion-button>
+</ion-content>
