@@ -8,7 +8,7 @@
     <ion-title class="font-black text-white text-xl tracking-wide">Detalle Receta</ion-title>
     <ion-buttons slot="end">
       <ion-button (click)="toggleFavorita()">
-        <ion-icon [icon]="favorita ? iconHeart : iconHeartOutline" class="text-white text-2xl"></ion-icon>
+        <ion-icon [icon]="favorita() ? iconHeart : iconHeartOutline" class="text-white text-2xl"></ion-icon>
       </ion-button>
     </ion-buttons>
   </ion-toolbar>
@@ -16,25 +16,25 @@
 
 <ion-content style="--background: #f3f4f6;">
 
-  @if (cargando) {
+  @if (cargando()) {
   <div class="flex justify-center items-center h-full mt-20">
     <ion-spinner name="crescent" color="success"></ion-spinner>
   </div>
-  } @else if (mensajeError) {
+  } @else if (mensajeError(); as mensaje) {
   <div class="flex flex-col items-center justify-center h-full p-6 text-center">
-    <p class="text-gray-700 font-medium mb-4">{{ mensajeError }}</p>
+    <p class="text-gray-700 font-medium mb-4">{{ mensaje }}</p>
     <ion-button color="success" (click)="volver()">Volver al listado</ion-button>
   </div>
-  } @else if (receta) {
+  } @else if (receta(); as receta) {
 
   <!-- Imagen principal -->
   <div class="relative">
-    <img [src]="receta.imagenUrl || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=800'"
+    <img [src]="receta.imagenUrl || imagenPorDefecto"
          alt="Imagen receta"
          class="w-full h-64 object-cover" />
     <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-4">
       <span class="inline-block bg-green-600 text-white text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full">
-        {{ etiquetaDieta }}
+        {{ etiquetaDieta() }}
       </span>
       <h1 class="text-white text-3xl font-black mt-2 leading-tight">{{ receta.titulo }}</h1>
     </div>
@@ -50,7 +50,7 @@
     <div class="flex flex-col items-center border-x border-gray-200">
       <ion-icon [icon]="iconFlame" class="text-green-600 text-2xl"></ion-icon>
       <span class="text-xs text-gray-500 mt-1">Dificultad</span>
-      <span class="font-bold text-gray-900">{{ dificultad }}</span>
+      <span class="font-bold text-gray-900">{{ dificultad() }}</span>
     </div>
     <div class="flex flex-col items-center">
       <ion-icon [icon]="iconPorciones" class="text-green-600 text-2xl"></ion-icon>
@@ -106,7 +106,7 @@
       @for (ing of receta.ingredientes; track ing.ingredienteId) {
       <ion-item lines="inset">
         @if (ing.imagenUrl) {
-        <img [src]="ing.imagenUrl" alt="{{ ing.nombre }}" slot="start" class="w-10 h-10 object-cover rounded-full" />
+        <img [src]="ing.imagenUrl" [alt]="ing.nombre" slot="start" class="w-10 h-10 object-cover rounded-full" />
         } @else {
         <ion-icon [icon]="iconCheck" slot="start" class="text-green-500"></ion-icon>
         }
@@ -131,38 +131,38 @@
         <ion-icon [icon]="iconVegano" class="text-green-600 text-2xl mr-2"></ion-icon>
         <h2 class="text-xl font-black text-gray-900">Preparación</h2>
       </div>
-      @if (totalPasos > 0) {
+      @if (totalPasos() > 0) {
       <span class="text-sm font-semibold text-green-700">
-        {{ pasosHechos }} / {{ totalPasos }}
+        {{ pasosHechos() }} / {{ totalPasos() }}
       </span>
       }
     </div>
 
-    @if (totalPasos > 0) {
-    <ion-progress-bar [value]="progreso" color="success" class="mb-4 rounded-full h-2"></ion-progress-bar>
+    @if (totalPasos() > 0) {
+    <ion-progress-bar [value]="progreso()" color="success" class="mb-4 rounded-full h-2"></ion-progress-bar>
 
     <div class="space-y-3">
-      @for (paso of pasos; track $index) {
+      @for (paso of pasos(); track $index) {
       <div class="bg-white rounded-2xl shadow-sm p-4 flex items-start cursor-pointer transition-opacity"
-           [class.opacity-60]="pasosCompletados[$index]"
+           [class.opacity-60]="pasosCompletados()[$index]"
            (click)="togglePaso($index)">
 
         <div class="flex-shrink-0 w-9 h-9 rounded-full font-black flex items-center justify-center mr-3 transition-colors"
-             [class.bg-green-600]="!pasosCompletados[$index]"
-             [class.text-white]="!pasosCompletados[$index]"
-             [class.bg-gray-300]="pasosCompletados[$index]"
-             [class.text-gray-600]="pasosCompletados[$index]">
+             [class.bg-green-600]="!pasosCompletados()[$index]"
+             [class.text-white]="!pasosCompletados()[$index]"
+             [class.bg-gray-300]="pasosCompletados()[$index]"
+             [class.text-gray-600]="pasosCompletados()[$index]">
           {{ $index + 1 }}
         </div>
 
         <p class="text-gray-700 leading-relaxed font-medium flex-1"
-           [class.line-through]="pasosCompletados[$index]">
+           [class.line-through]="pasosCompletados()[$index]">
           {{ paso }}
         </p>
 
         <ion-checkbox slot="end"
                       color="success"
-                      [checked]="pasosCompletados[$index]"
+                      [checked]="pasosCompletados()[$index]"
                       (click)="$event.stopPropagation()"
                       (ionChange)="togglePaso($index)"
                       class="ml-2 mt-1">
@@ -176,21 +176,21 @@
   </div>
 
   <!-- Botón flotante de completar -->
-  @if (totalPasos > 0) {
+  @if (totalPasos() > 0) {
   <div class="fixed bottom-20 left-0 right-0 px-4 pb-2 pointer-events-none">
     <ion-button expand="block"
                 color="success"
                 shape="round"
                 class="pointer-events-auto font-black shadow-lg"
-                [disabled]="!puedeCompletar"
+                [disabled]="!puedeCompletar()"
                 (click)="completarReceta()">
       <ion-icon [icon]="iconDone" slot="start"></ion-icon>
-      @if (recetaCompletada) {
+      @if (recetaCompletada()) {
       ¡Receta completada!
-      } @else if (puedeCompletar) {
+      } @else if (puedeCompletar()) {
       Completar receta
       } @else {
-      Marca todos los pasos ({{ pasosHechos }}/{{ totalPasos }})
+      Marca todos los pasos ({{ pasosHechos() }}/{{ totalPasos() }})
       }
     </ion-button>
   </div>

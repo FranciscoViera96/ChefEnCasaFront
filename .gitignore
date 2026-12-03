@@ -54,3 +54,4 @@ dist/
 
 # Logs
 *.log
+/www

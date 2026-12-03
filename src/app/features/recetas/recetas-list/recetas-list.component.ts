@@ -1,64 +1,101 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { IonInfiniteScrollCustomEvent, SearchbarCustomEvent } from '@ionic/core';
-import { timeOutline, flameOutline } from 'ionicons/icons';
+import {
+  IonCard,
+  IonCardContent,
+  IonCardHeader,
+  IonCardSubtitle,
+  IonCardTitle,
+  IonContent,
+  IonHeader,
+  IonIcon,
+  IonInfiniteScroll,
+  IonInfiniteScrollContent,
+  IonSearchbar,
+  IonSpinner,
+  IonTitle,
+  IonToolbar,
+  InfiniteScrollCustomEvent,
+  SearchbarCustomEvent
+} from '@ionic/angular/standalone';
+import { flameOutline, timeOutline } from 'ionicons/icons';
 
-import { Receta, RecetaService, RespuestaPaginada } from '../../../core/services/recetas/receta.service';
+import { RecetaResumen } from '../../../core/models';
+import { RecetaService } from '../../../core/services/receta/receta.service';
+import { IMAGEN_RECETA_POR_DEFECTO, dificultadReceta, etiquetaDieta } from '../receta.utils';
+
+const TAMANO_PAGINA = 20;
 
 @Component({
   selector: 'app-recetas-list',
-  standalone: false,
+  imports: [
+    IonHeader,
+    IonToolbar,
+    IonTitle,
+    IonSearchbar,
+    IonContent,
+    IonSpinner,
+    IonCard,
+    IonCardHeader,
+    IonCardSubtitle,
+    IonCardTitle,
+    IonCardContent,
+    IonIcon,
+    IonInfiniteScroll,
+    IonInfiniteScrollContent
+  ],
   templateUrl: './recetas-list.component.html',
-  styleUrls: ['./recetas-list.component.scss']
+  styleUrl: './recetas-list.component.scss'
 })
 export class RecetasListComponent implements OnInit {
-  recetas: Receta[] = [];
-  cargando: boolean = true;
+  private readonly recetaService = inject(RecetaService);
+  private readonly router = inject(Router);
 
-  // Variables para la paginación y búsqueda real
-  paginaActual: number = 1;
-  textoBusqueda: string = '';
-  hayMasRecetas: boolean = true; // Cortacorriente del scroll infinito
+  readonly recetas = signal<RecetaResumen[]>([]);
+  readonly cargando = signal(true);
+  readonly hayMasRecetas = signal(true);
 
-  iconTime = timeOutline;
-  iconFlame = flameOutline;
+  private paginaActual = 1;
+  private textoBusqueda = '';
 
-  constructor(
-    private recetaService: RecetaService,
-    private router: Router
-  ) { }
+  protected readonly iconTime = timeOutline;
+  protected readonly iconFlame = flameOutline;
+  protected readonly imagenPorDefecto = IMAGEN_RECETA_POR_DEFECTO;
+  protected readonly etiquetaDieta = etiquetaDieta;
+  protected readonly dificultad = dificultadReceta;
 
   ngOnInit(): void {
     this.cargarRecetas();
   }
 
-  // event es para avisarle al scroll que ya terminó de cargar, reset es para cuando buscamos algo nuevo
-  cargarRecetas(event?: IonInfiniteScrollCustomEvent<void> | null, reset: boolean = false): void {
+  /**
+   * Carga la página actual y la agrega al listado.
+   * @param event evento del scroll infinito, para avisarle que terminó.
+   * @param reset true cuando cambia la búsqueda: vuelve a la página 1.
+   */
+  cargarRecetas(event?: InfiniteScrollCustomEvent | null, reset = false): void {
     if (reset) {
       this.paginaActual = 1;
-      this.recetas = [];
-      this.hayMasRecetas = true;
-      this.cargando = true;
+      this.recetas.set([]);
+      this.hayMasRecetas.set(true);
+      this.cargando.set(true);
     }
 
-    this.recetaService.obtenerRecetas(this.paginaActual, 20, this.textoBusqueda).subscribe({
-      next: (response: RespuestaPaginada<Receta>) => {
-        const nuevasRecetas: Receta[] = response.data ?? [];
+    this.recetaService.obtenerRecetas(this.paginaActual, TAMANO_PAGINA, this.textoBusqueda).subscribe({
+      next: (respuesta) => {
+        const nuevas = respuesta.data ?? [];
+        this.recetas.update((actuales) => [...actuales, ...nuevas]);
 
-        // Juntamos las recetas que ya teníamos con las nuevas
-        this.recetas = [...this.recetas, ...nuevasRecetas];
-
-        // Validamos si llegamos al final de la base de datos
-        if (this.paginaActual >= response.totalPaginas || nuevasRecetas.length === 0) {
-          this.hayMasRecetas = false;
+        if (this.paginaActual >= respuesta.totalPaginas || nuevas.length === 0) {
+          this.hayMasRecetas.set(false);
         }
 
-        this.cargando = false;
-        event?.target.complete(); // Apaga la ruedita del scroll infinito
+        this.cargando.set(false);
+        event?.target.complete();
       },
       error: (err: unknown) => {
         console.error('Error al traer las recetas', err);
-        this.cargando = false;
+        this.cargando.set(false);
         event?.target.complete();
       }
     });
@@ -66,13 +103,12 @@ export class RecetasListComponent implements OnInit {
 
   buscarReceta(event: SearchbarCustomEvent): void {
     this.textoBusqueda = event.detail.value ?? '';
-    // Mandamos a cargar desde cero activando el reset
     this.cargarRecetas(null, true);
   }
 
-  cargarMasRecetas(event: IonInfiniteScrollCustomEvent<void>): void {
+  cargarMasRecetas(event: InfiniteScrollCustomEvent): void {
     this.paginaActual++;
-    this.cargarRecetas(event, false);
+    this.cargarRecetas(event);
   }
 
   abrirReceta(id: number): void {

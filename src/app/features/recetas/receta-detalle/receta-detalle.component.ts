@@ -1,65 +1,113 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AlertController, ToastController } from '@ionic/angular';
+import {
+  AlertController,
+  IonButton,
+  IonButtons,
+  IonCheckbox,
+  IonContent,
+  IonHeader,
+  IonIcon,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonProgressBar,
+  IonSpinner,
+  IonTitle,
+  IonToolbar
+} from '@ionic/angular/standalone';
 import {
   arrowBackOutline,
-  timeOutline,
-  flameOutline,
-  restaurantOutline,
-  leafOutline,
-  heartOutline,
-  heart,
-  listOutline,
   checkmarkCircleOutline,
   checkmarkDoneOutline,
-  nutritionOutline
+  flameOutline,
+  heart,
+  heartOutline,
+  leafOutline,
+  listOutline,
+  nutritionOutline,
+  restaurantOutline,
+  timeOutline
 } from 'ionicons/icons';
 
-import { RecetaDetalle, RecetaService } from '../../../core/services/recetas/receta.service';
+import { RecetaDetalle } from '../../../core/models';
+import { RecetaService } from '../../../core/services/receta/receta.service';
+import { NotificacionService } from '../../../core/services/ui/notificacion.service';
+import { IMAGEN_RECETA_POR_DEFECTO, dificultadReceta, etiquetaDieta } from '../receta.utils';
+import { parsearInstrucciones } from './parsear-instrucciones';
 
 @Component({
   selector: 'app-receta-detalle',
-  standalone: false,
+  imports: [
+    IonHeader,
+    IonToolbar,
+    IonButtons,
+    IonButton,
+    IonIcon,
+    IonTitle,
+    IonContent,
+    IonSpinner,
+    IonList,
+    IonItem,
+    IonLabel,
+    IonProgressBar,
+    IonCheckbox
+  ],
   templateUrl: './receta-detalle.component.html',
-  styleUrls: ['./receta-detalle.component.scss']
+  styleUrl: './receta-detalle.component.scss'
 })
 export class RecetaDetalleComponent implements OnInit {
-  private route = inject(ActivatedRoute);
-  private router = inject(Router);
-  private recetaService = inject(RecetaService);
-  private alertCtrl = inject(AlertController);
-  private toastCtrl = inject(ToastController);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly recetaService = inject(RecetaService);
+  private readonly alertCtrl = inject(AlertController);
+  private readonly notificacion = inject(NotificacionService);
 
-  receta: RecetaDetalle | null = null;
-  cargando: boolean = true;
-  mensajeError: string | null = null;
-  favorita: boolean = false;
+  readonly receta = signal<RecetaDetalle | null>(null);
+  readonly cargando = signal(true);
+  readonly mensajeError = signal<string | null>(null);
+  readonly favorita = signal(false);
+  readonly recetaCompletada = signal(false);
 
-  // Pasos parseados desde el string `instrucciones` + estado de check
-  pasos: string[] = [];
-  pasosCompletados: boolean[] = [];
-  recetaCompletada: boolean = false;
+  /** Pasos obtenidos de `instrucciones` y su estado de check. */
+  readonly pasos = signal<string[]>([]);
+  readonly pasosCompletados = signal<boolean[]>([]);
 
-  // Íconos expuestos al template
-  iconBack = arrowBackOutline;
-  iconTime = timeOutline;
-  iconFlame = flameOutline;
-  iconPorciones = restaurantOutline;
-  iconVegano = leafOutline;
-  iconHeart = heart;
-  iconHeartOutline = heartOutline;
-  iconList = listOutline;
-  iconCheck = checkmarkCircleOutline;
-  iconDone = checkmarkDoneOutline;
-  iconNutrition = nutritionOutline;
+  readonly totalPasos = computed(() => this.pasos().length);
+  readonly pasosHechos = computed(() => this.pasosCompletados().filter(Boolean).length);
+  readonly progreso = computed(() => (this.totalPasos() === 0 ? 0 : this.pasosHechos() / this.totalPasos()));
+  readonly puedeCompletar = computed(
+    () => this.totalPasos() > 0 && this.pasosHechos() === this.totalPasos() && !this.recetaCompletada()
+  );
+  readonly dificultad = computed(() => {
+    const receta = this.receta();
+    return receta ? dificultadReceta(receta.tiempoMinutos) : '';
+  });
+  readonly etiquetaDieta = computed(() => {
+    const receta = this.receta();
+    return receta ? etiquetaDieta(receta) : '';
+  });
+
+  protected readonly imagenPorDefecto = IMAGEN_RECETA_POR_DEFECTO;
+  protected readonly iconBack = arrowBackOutline;
+  protected readonly iconTime = timeOutline;
+  protected readonly iconFlame = flameOutline;
+  protected readonly iconPorciones = restaurantOutline;
+  protected readonly iconVegano = leafOutline;
+  protected readonly iconHeart = heart;
+  protected readonly iconHeartOutline = heartOutline;
+  protected readonly iconList = listOutline;
+  protected readonly iconCheck = checkmarkCircleOutline;
+  protected readonly iconDone = checkmarkDoneOutline;
+  protected readonly iconNutrition = nutritionOutline;
 
   ngOnInit(): void {
     const idParam = this.route.snapshot.paramMap.get('id');
     const id = Number(idParam);
 
-    if (!idParam || Number.isNaN(id)) {
-      this.mensajeError = 'Receta inválida.';
-      this.cargando = false;
+    if (!idParam || !Number.isInteger(id) || id <= 0) {
+      this.mensajeError.set('Receta inválida.');
+      this.cargando.set(false);
       return;
     }
 
@@ -67,67 +115,27 @@ export class RecetaDetalleComponent implements OnInit {
   }
 
   cargarReceta(id: number): void {
-    this.cargando = true;
-    this.mensajeError = null;
+    this.cargando.set(true);
+    this.mensajeError.set(null);
 
     this.recetaService.obtenerPorId(id).subscribe({
-      next: (data: RecetaDetalle) => {
-        this.receta = data;
-        this.pasos = this.parsearInstrucciones(data.instrucciones);
-        this.pasosCompletados = this.pasos.map(() => false);
-        this.cargando = false;
+      next: (data) => {
+        const pasos = parsearInstrucciones(data.instrucciones);
+        this.receta.set(data);
+        this.pasos.set(pasos);
+        this.pasosCompletados.set(pasos.map(() => false));
+        this.cargando.set(false);
       },
       error: (err: unknown) => {
         console.error('Error al cargar el detalle de la receta', err);
-        this.mensajeError = 'No pudimos cargar la receta. Intenta de nuevo.';
-        this.cargando = false;
+        this.mensajeError.set('No pudimos cargar la receta. Intenta de nuevo.');
+        this.cargando.set(false);
       }
     });
   }
 
-  // Convierte el string `instrucciones` en un arreglo de pasos numerables.
-  // Prioriza saltos de línea (formato actual de la API); si no hay,
-  // intenta separar por puntos respetando decimales y abreviaturas básicas.
-  private parsearInstrucciones(texto?: string): string[] {
-    if (!texto || !texto.trim()) return [];
-
-    // 1) Intento principal: separar por saltos de línea
-    let partes = texto
-      .split(/\r?\n+/)
-      .map(p => p.trim())
-      .filter(p => p.length > 0);
-
-    // 2) Fallback: si vino todo en una sola línea, separamos por puntos
-    //    evitando romper "1.5 tazas" o "Sr." con un lookbehind de letra/cierre.
-    if (partes.length <= 1) {
-      partes = texto
-        .split(/(?<=[a-zñáéíóúA-ZÑÁÉÍÓÚ)\]"'])\.\s+/)
-        .map(p => p.trim().replace(/\.$/, ''))
-        .filter(p => p.length > 0);
-    }
-
-    return partes;
-  }
-
   togglePaso(index: number): void {
-    this.pasosCompletados[index] = !this.pasosCompletados[index];
-  }
-
-  get totalPasos(): number {
-    return this.pasos.length;
-  }
-
-  get pasosHechos(): number {
-    return this.pasosCompletados.filter(p => p).length;
-  }
-
-  get progreso(): number {
-    if (this.totalPasos === 0) return 0;
-    return this.pasosHechos / this.totalPasos;
-  }
-
-  get puedeCompletar(): boolean {
-    return this.totalPasos > 0 && this.pasosHechos === this.totalPasos && !this.recetaCompletada;
+    this.pasosCompletados.update((estado) => estado.map((hecho, i) => (i === index ? !hecho : hecho)));
   }
 
   async completarReceta(): Promise<void> {
@@ -136,27 +144,17 @@ export class RecetaDetalleComponent implements OnInit {
       message: 'Se descontarán los ingredientes de tu despensa.',
       buttons: [
         { text: 'Cancelar', role: 'cancel' },
-        {
-          text: 'Confirmar',
-          handler: () => this.confirmarCompletado()
-        }
+        { text: 'Confirmar', handler: () => this.confirmarCompletado() }
       ]
     });
     await alert.present();
   }
 
   private async confirmarCompletado(): Promise<void> {
-    // TODO: integrar con endpoint real, ej. POST /api/Receta/{id}/completar
-    // que descontará las cantidades del inventario y sumará puntos.
-    this.recetaCompletada = true;
-
-    const toast = await this.toastCtrl.create({
-      message: '¡Receta completada! 🎉',
-      duration: 2000,
-      color: 'success',
-      position: 'top'
-    });
-    await toast.present();
+    // TODO (etapa 4): integrar con POST /Cocina/preparar, que descuenta
+    // la despensa y suma puntos. Hoy solo cambia el estado local.
+    this.recetaCompletada.set(true);
+    await this.notificacion.exito('¡Receta completada! 🎉');
   }
 
   volver(): void {
@@ -164,20 +162,7 @@ export class RecetaDetalleComponent implements OnInit {
   }
 
   toggleFavorita(): void {
-    // TODO: integrar con endpoint de favoritos cuando exista
-    this.favorita = !this.favorita;
-  }
-
-  get dificultad(): string {
-    if (!this.receta) return '';
-    return this.receta.tiempoMinutos > 60 ? 'Media' : 'Fácil';
-  }
-
-  get etiquetaDieta(): string {
-    if (!this.receta) return '';
-    if (this.receta.esVegano) return '100% Vegano';
-    if (this.receta.esVegetariano) return 'Vegetariano';
-    if (this.receta.esSinGluten) return 'Sin Gluten';
-    return 'Receta Tradicional';
+    // TODO: integrar con el endpoint de favoritos cuando exista.
+    this.favorita.update((valor) => !valor);
   }
 }

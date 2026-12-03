@@ -1,28 +1,39 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { ModalController, ToastController } from '@ionic/angular';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  closeOutline,
-  searchOutline,
-  addCircleOutline,
-  trashOutline,
-  saveOutline,
-  leafOutline
-} from 'ionicons/icons';
-import { Subject } from 'rxjs';
-import { debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
+  CheckboxCustomEvent,
+  IonButton,
+  IonButtons,
+  IonCheckbox,
+  IonContent,
+  IonHeader,
+  IonIcon,
+  IonInput,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonSearchbar,
+  IonSegment,
+  IonSegmentButton,
+  IonSelect,
+  IonSelectOption,
+  IonSpinner,
+  IonTitle,
+  IonToolbar,
+  ModalController
+} from '@ionic/angular/standalone';
+import { addCircleOutline, closeOutline, leafOutline, saveOutline, trashOutline } from 'ionicons/icons';
+import { Subject, debounceTime, distinctUntilChanged, switchMap } from 'rxjs';
 
-import { AuthStore } from '../../../core/store/auth.store';
+import { AgregarAlmacenRequest, EstadoMadurez, Ingrediente } from '../../../core/models';
+import { AlmacenService } from '../../../core/services/almacen/almacen.service';
 import { CatalogoService } from '../../../core/services/catalogo/catalogo.service';
-import {
-  Ingrediente,
-  IngredienteService
-} from '../../../core/services/ingrediente/ingrediente.service';
-import {
-  AlmacenService,
-  EstadoMadurez,
-  ItemAlmacenRequest
-} from '../../../core/services/almacen/almacen.service';
+import { IngredienteService } from '../../../core/services/ingrediente/ingrediente.service';
+import { NotificacionService } from '../../../core/services/ui/notificacion.service';
+import { AuthStore } from '../../../core/store/auth.store';
+import { calcularFechaCaducidad, esFrutaOVerdura } from '../../../core/utils/caducidad';
 
+/** Ingrediente elegido y aún no guardado en la despensa. */
 interface ItemBorrador {
   ingrediente: Ingrediente;
   cantidad: number;
@@ -32,38 +43,63 @@ interface ItemBorrador {
   fechaCaducidad: string;
 }
 
+/** Valor de un evento de Ionic (ionInput / ionChange) como string. */
+function valorEvento(event: Event): string {
+  return String((event as CustomEvent<{ value?: unknown }>).detail?.value ?? '');
+}
+
 @Component({
   selector: 'app-agregar-ingrediente',
-  standalone: false,
+  imports: [
+    IonHeader,
+    IonToolbar,
+    IonButtons,
+    IonButton,
+    IonIcon,
+    IonTitle,
+    IonSearchbar,
+    IonSelect,
+    IonSelectOption,
+    IonContent,
+    IonSpinner,
+    IonList,
+    IonItem,
+    IonLabel,
+    IonInput,
+    IonCheckbox,
+    IonSegment,
+    IonSegmentButton
+  ],
   templateUrl: './agregar-ingrediente.component.html',
-  styleUrls: ['./agregar-ingrediente.component.scss']
+  styleUrl: './agregar-ingrediente.component.scss'
 })
 export class AgregarIngredienteComponent implements OnInit {
-  private modalCtrl = inject(ModalController);
-  private toastCtrl = inject(ToastController);
-  private authStore = inject(AuthStore);
-  private catalogoService = inject(CatalogoService);
-  private ingredienteService = inject(IngredienteService);
-  private almacenService = inject(AlmacenService);
+  private readonly modalCtrl = inject(ModalController);
+  private readonly notificacion = inject(NotificacionService);
+  private readonly authStore = inject(AuthStore);
+  private readonly catalogoService = inject(CatalogoService);
+  private readonly ingredienteService = inject(IngredienteService);
+  private readonly almacenService = inject(AlmacenService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  categorias: string[] = [];
-  unidades: string[] = [];
+  readonly categorias = signal<string[]>([]);
+  readonly unidades = signal<string[]>([]);
 
-  termino: string = '';
-  categoriaSeleccionada: string = '';
-  resultados: Ingrediente[] = [];
-  buscando: boolean = false;
-  private busqueda$ = new Subject<string>();
+  readonly termino = signal('');
+  readonly categoriaSeleccionada = signal('');
+  readonly resultados = signal<Ingrediente[]>([]);
+  readonly buscando = signal(false);
+  private readonly busqueda$ = new Subject<string>();
 
-  borradores: ItemBorrador[] = [];
-  guardando: boolean = false;
+  readonly borradores = signal<ItemBorrador[]>([]);
+  readonly guardando = signal(false);
 
-  iconClose = closeOutline;
-  iconSearch = searchOutline;
-  iconAdd = addCircleOutline;
-  iconTrash = trashOutline;
-  iconSave = saveOutline;
-  iconLeaf = leafOutline;
+  protected readonly esFrutaOVerdura = esFrutaOVerdura;
+  protected readonly iconClose = closeOutline;
+  protected readonly iconAdd = addCircleOutline;
+  protected readonly iconTrash = trashOutline;
+  protected readonly iconSave = saveOutline;
+  protected readonly iconLeaf = leafOutline;
 
   ngOnInit(): void {
     this.cargarCatalogos();
@@ -72,152 +108,156 @@ export class AgregarIngredienteComponent implements OnInit {
 
   private cargarCatalogos(): void {
     this.catalogoService.obtenerCategoriasIngrediente().subscribe({
-      next: (data) => (this.categorias = data ?? []),
-      error: (err) => console.error('Error categorías', err)
+      next: (data) => this.categorias.set(data ?? []),
+      error: (err: unknown) => console.error('Error categorías', err)
     });
 
     this.catalogoService.obtenerUnidadesMedida().subscribe({
-      next: (data) => (this.unidades = data ?? []),
-      error: (err) => console.error('Error unidades', err)
+      next: (data) => this.unidades.set(data ?? []),
+      error: (err: unknown) => console.error('Error unidades', err)
     });
   }
 
+  // TODO (etapa 4): si una búsqueda falla, el error corta el stream y el
+  // buscador deja de responder; y distinctUntilChanged impide repetir la
+  // misma búsqueda tras limpiar el campo. Ver docs/ANALISIS_INICIAL.md.
   private configurarBusquedaReactiva(): void {
     this.busqueda$
       .pipe(
         debounceTime(400),
         distinctUntilChanged(),
         switchMap((termino) => {
-          this.buscando = true;
+          this.buscando.set(true);
           return this.ingredienteService.buscar(termino, 20);
-        })
+        }),
+        takeUntilDestroyed(this.destroyRef)
       )
       .subscribe({
         next: (data) => {
-          this.resultados = data ?? [];
-          this.buscando = false;
+          this.resultados.set(data ?? []);
+          this.buscando.set(false);
         },
-        error: (err) => {
+        error: (err: unknown) => {
           console.error('Error búsqueda', err);
-          this.buscando = false;
+          this.buscando.set(false);
         }
       });
   }
 
-  private valorEvento(event: Event): string {
-    return String((event as CustomEvent).detail?.value ?? '');
-  }
-
   onBuscar(event: Event): void {
-    const valor = this.valorEvento(event).trim();
-    this.termino = valor;
+    const valor = valorEvento(event).trim();
+    this.termino.set(valor);
     if (!valor) {
-      this.resultados = [];
+      this.resultados.set([]);
       return;
     }
     this.busqueda$.next(valor);
   }
 
   onCambiarCategoria(event: Event): void {
-    this.categoriaSeleccionada = this.valorEvento(event);
-    if (!this.categoriaSeleccionada) {
-      this.resultados = [];
+    const categoria = valorEvento(event);
+    this.categoriaSeleccionada.set(categoria);
+    if (!categoria) {
+      this.resultados.set([]);
       return;
     }
-    this.buscando = true;
-    this.ingredienteService.obtenerPorCategoria(this.categoriaSeleccionada, 50).subscribe({
+
+    this.buscando.set(true);
+    this.ingredienteService.obtenerPorCategoria(categoria, 50).subscribe({
       next: (data) => {
-        this.resultados = data ?? [];
-        this.buscando = false;
+        this.resultados.set(data ?? []);
+        this.buscando.set(false);
       },
-      error: (err) => {
+      error: (err: unknown) => {
         console.error('Error por categoría', err);
-        this.buscando = false;
+        this.buscando.set(false);
       }
     });
   }
 
   limpiarFiltros(): void {
-    this.termino = '';
-    this.categoriaSeleccionada = '';
-    this.resultados = [];
+    this.termino.set('');
+    this.categoriaSeleccionada.set('');
+    this.resultados.set([]);
   }
 
-  agregarBorrador(ing: Ingrediente): void {
-    const yaExiste = this.borradores.find((b) => b.ingrediente.ingredienteId === ing.ingredienteId);
+  agregarBorrador(ingrediente: Ingrediente): void {
+    const yaExiste = this.borradores().some((b) => b.ingrediente.ingredienteId === ingrediente.ingredienteId);
     if (yaExiste) {
-      this.mostrarToast('Ya está en la lista', 'warning');
+      this.notificacion.aviso('Ya está en la lista');
       return;
     }
 
-    const esPerecedero = this.almacenService.esFrutaOVerdura(ing) || ing.diasVidaUtilEstimada > 0;
-    const fecha = this.almacenService.calcularFechaCaducidad(ing, 'normal');
+    const esPerecedero = esFrutaOVerdura(ingrediente) || (ingrediente.diasVidaUtilEstimada ?? 0) > 0;
+    const fecha = calcularFechaCaducidad(ingrediente, 'normal');
 
-    this.borradores.push({
-      ingrediente: ing,
-      cantidad: 1,
-      unidadDeMedida: this.unidades[0] ?? 'unidad',
-      esPerecedero,
-      madurez: 'normal',
-      fechaCaducidad: fecha.toISOString()
-    });
+    this.borradores.update((lista) => [
+      ...lista,
+      {
+        ingrediente,
+        cantidad: 1,
+        unidadDeMedida: this.unidades()[0] ?? 'Unidades',
+        esPerecedero,
+        madurez: 'normal',
+        fechaCaducidad: fecha.toISOString()
+      }
+    ]);
   }
 
-  quitarBorrador(index: number): void {
-    this.borradores.splice(index, 1);
-  }
-
-  esFrutaOVerdura(item: ItemBorrador): boolean {
-    return this.almacenService.esFrutaOVerdura(item.ingrediente);
+  quitarBorrador(ingredienteId: number): void {
+    this.borradores.update((lista) => lista.filter((b) => b.ingrediente.ingredienteId !== ingredienteId));
   }
 
   onCambiarCantidad(item: ItemBorrador, event: Event): void {
-    const valor = Number(this.valorEvento(event));
+    const valor = Number(valorEvento(event));
     if (!Number.isNaN(valor) && valor > 0) {
-      item.cantidad = valor;
+      this.actualizarBorrador(item, { cantidad: valor });
     }
   }
 
   onCambiarUnidad(item: ItemBorrador, event: Event): void {
-    item.unidadDeMedida = this.valorEvento(event);
+    this.actualizarBorrador(item, { unidadDeMedida: valorEvento(event) });
   }
 
-  onCambiarPerecedero(item: ItemBorrador, event: Event): void {
-    item.esPerecedero = !!(event as CustomEvent).detail?.checked;
+  onCambiarPerecedero(item: ItemBorrador, event: CheckboxCustomEvent): void {
+    this.actualizarBorrador(item, { esPerecedero: event.detail.checked });
   }
 
   onCambiarMadurez(item: ItemBorrador, event: Event): void {
-    const valor = this.valorEvento(event) as EstadoMadurez;
-    item.madurez = valor;
-    const fecha = this.almacenService.calcularFechaCaducidad(item.ingrediente, valor);
-    item.fechaCaducidad = fecha.toISOString();
+    const madurez = valorEvento(event) as EstadoMadurez;
+    const fecha = calcularFechaCaducidad(item.ingrediente, madurez);
+    this.actualizarBorrador(item, { madurez, fechaCaducidad: fecha.toISOString() });
   }
 
   onCambiarFecha(item: ItemBorrador, event: Event): void {
-    const valor = this.valorEvento(event);
-    if (valor) item.fechaCaducidad = new Date(valor).toISOString();
+    const valor = valorEvento(event);
+    if (valor) {
+      this.actualizarBorrador(item, { fechaCaducidad: new Date(valor).toISOString() });
+    }
   }
 
   fechaSoloDia(fechaIso: string): string {
     return fechaIso ? fechaIso.substring(0, 10) : '';
   }
 
-  cerrar(actualizado: boolean = false): void {
+  cerrar(actualizado = false): void {
     this.modalCtrl.dismiss({ actualizado });
   }
 
   guardar(): void {
     const usuarioId = this.authStore.usuario()?.usuarioId;
     if (!usuarioId) {
-      this.mostrarToast('Sesión inválida', 'danger');
-      return;
-    }
-    if (this.borradores.length === 0) {
-      this.mostrarToast('Agrega al menos un ingrediente', 'warning');
+      this.notificacion.error('Sesión inválida');
       return;
     }
 
-    const payload: ItemAlmacenRequest[] = this.borradores.map((b) => ({
+    const borradores = this.borradores();
+    if (borradores.length === 0) {
+      this.notificacion.aviso('Agrega al menos un ingrediente');
+      return;
+    }
+
+    const payload: AgregarAlmacenRequest[] = borradores.map((b) => ({
       usuarioId,
       ingredienteId: b.ingrediente.ingredienteId,
       cantidad: b.cantidad,
@@ -226,23 +266,25 @@ export class AgregarIngredienteComponent implements OnInit {
       fechaCaducidad: b.esPerecedero ? b.fechaCaducidad : null
     }));
 
-    this.guardando = true;
+    this.guardando.set(true);
     this.almacenService.agregarLista(payload).subscribe({
       next: () => {
-        this.guardando = false;
-        this.mostrarToast('Ingredientes agregados ✅', 'success');
+        this.guardando.set(false);
+        this.notificacion.exito('Ingredientes agregados ✅');
         this.cerrar(true);
       },
-      error: (err) => {
+      error: (err: unknown) => {
         console.error('Error guardando almacén', err);
-        this.guardando = false;
-        this.mostrarToast('No pudimos guardar. Intenta de nuevo.', 'danger');
+        this.guardando.set(false);
+        this.notificacion.error('No pudimos guardar. Intenta de nuevo.');
       }
     });
   }
 
-  private async mostrarToast(message: string, color: string): Promise<void> {
-    const toast = await this.toastCtrl.create({ message, duration: 1800, color, position: 'top' });
-    await toast.present();
+  private actualizarBorrador(item: ItemBorrador, cambios: Partial<ItemBorrador>): void {
+    const id = item.ingrediente.ingredienteId;
+    this.borradores.update((lista) =>
+      lista.map((b) => (b.ingrediente.ingredienteId === id ? { ...b, ...cambios } : b))
+    );
   }
 }
