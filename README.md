@@ -40,12 +40,12 @@ src/app/
 │   ├── store/                      # estado global con signals (sesión)
 │   ├── interceptors/               # JWT y manejo de 401
 │   ├── guards/                     # authGuard / invitadoGuard
-│   ├── utils/                      # funciones puras de negocio (caducidad, errores)
+│   ├── utils/                      # funciones puras de negocio (caducidad, fechas, unidades, errores)
 │   └── layout/tabs/                # navegación por pestañas
 ├── shared/components/              # componentes de UI reutilizables entre features
 └── features/<feature>/             # pantallas; cada una con su <feature>.routes.ts
     ├── auth/        login, registro, verificación, recuperar contraseña
-    ├── recetas/     listado, detalle
+    ├── recetas/     listado, detalle, completar receta (descuenta la despensa)
     ├── inventario/  despensa, agregar ingredientes
     ├── comunidad/   (próximamente)
     └── perfil/      perfil (nivel, rango), edición de datos, cierre de sesión
@@ -58,6 +58,7 @@ src/app/
 - Estado de la pantalla con **signals**. La app es *zoneless*: un valor que no es signal no se vuelve a dibujar al cambiar.
 - Los servicios solo hacen HTTP. Las reglas de negocio van en `core/utils` como funciones puras con su spec.
 - Los mensajes de error de la API se obtienen con `mensajeDeError()`.
+- Las fechas sin hora (caducidad) viajan como `YYYY-MM-DD` local: usa `core/utils/fechas.ts`, nunca `toISOString()`.
 - Las validaciones de formulario compartidas están en `core/utils/validadores.ts` (correo, contraseña, código, límites de la BD).
 - Cada servicio, utilidad y componente tiene su `*.spec.ts` al lado.
 
