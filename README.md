@@ -1,59 +1,64 @@
-# ChefEnCasaFront
+# Chef en Casa – Front
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.9.
+App móvil de Chef en Casa: recetario, despensa virtual y seguimiento nutricional.
+Se conecta a la API [`chefencasa-back`](https://github.com/FranciscoViera96/chefencasa-back).
 
-## Development server
+**Stack:** Angular 21 (componentes standalone, zoneless, signals) · Ionic 8 · Tailwind 3 · Vitest.
 
-To start a local development server, run:
+## Requisitos
 
-```bash
-ng serve
-```
+- Node 22
+- npm 11 (el `package.json` lo declara en `packageManager`). Con npm 10, `npm install` puede fallar con
+  `Cannot read properties of null (reading 'edgesOut')`; usa `npx npm@11 install`. `npm ci` funciona con ambos.
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Comandos
 
 ```bash
-ng generate component component-name
+npm ci                         # instalar dependencias
+npm start                      # servidor de desarrollo en http://localhost:4200
+npm test -- --watch=false      # tests unitarios (Vitest)
+npm run build                  # build de producción en www/
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## API
 
-```bash
-ng generate --help
+La URL base está en `src/environments/environment.ts` (desarrollo) y `environment.prod.ts` (producción).
+Por defecto apunta a `https://localhost:7068/api` (perfil `https` de la API).
+
+> En un teléfono o emulador `localhost` es el propio dispositivo: usa la IP de tu PC en la red local
+> (o `10.0.2.2` en el emulador de Android) y el perfil `http` de la API.
+
+## Estructura
+
+```
+src/app/
+├── app.config.ts / app.routes.ts   # bootstrap y rutas raíz
+├── core/                           # todo lo transversal, sin UI de features
+│   ├── models/                     # DTOs tipados contra la API (un archivo por dominio)
+│   ├── services/<dominio>/         # solo HTTP: un servicio por controller de la API
+│   ├── services/ui/                # servicios de interfaz (toasts)
+│   ├── store/                      # estado global con signals (sesión)
+│   ├── interceptors/               # JWT y manejo de 401
+│   ├── guards/                     # authGuard / invitadoGuard
+│   ├── utils/                      # funciones puras de negocio (caducidad, errores)
+│   └── layout/tabs/                # navegación por pestañas
+└── features/<feature>/             # pantallas; cada una con su <feature>.routes.ts
+    ├── auth/        login
+    ├── recetas/     listado, detalle
+    ├── inventario/  despensa, agregar ingredientes
+    ├── comunidad/   (próximamente)
+    └── perfil/      perfil y cierre de sesión
 ```
 
-## Building
+### Convenciones
 
-To build the project run:
+- Componentes **standalone**, que importan los componentes de Ionic desde `@ionic/angular/standalone`.
+- Inyección con `inject()`.
+- Estado de la pantalla con **signals**. La app es *zoneless*: un valor que no es signal no se vuelve a dibujar al cambiar.
+- Los servicios solo hacen HTTP. Las reglas de negocio van en `core/utils` como funciones puras con su spec.
+- Los mensajes de error de la API se obtienen con `mensajeDeError()`.
+- Cada servicio, utilidad y componente tiene su `*.spec.ts` al lado.
 
-```bash
-ng build
-```
+## Documentación
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- [`docs/ANALISIS_INICIAL.md`](docs/ANALISIS_INICIAL.md): análisis inicial, estado actual y plan por etapas.

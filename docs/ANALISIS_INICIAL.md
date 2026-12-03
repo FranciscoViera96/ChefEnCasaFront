@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-03 · Rama revisada: `claude/affectionate-goodall-lhx731` (commit `8633d38`)
 
+> **Actualización (etapas 1 y 2 completadas):** ver la sección [Estado tras las etapas 1 y 2](#9-estado-tras-las-etapas-1-y-2) al final. Las secciones 1 a 8 describen el código tal como estaba antes de los cambios.
+
 ## 1. Resumen
 
 | Aspecto | Estado |
@@ -147,3 +149,38 @@ Observaciones sobre el contrato:
 - ¿Existen (o se planean) los endpoints de completar receta, favoritos, perfil (`/usuario/me`), editar/eliminar ítem de almacén y refresh token?
 - ¿Cuál será la URL pública de la API para la primera versión?
 - ¿`fechaCaducidad` es `DateTime` o `DateOnly`?
+
+## 9. Estado tras las etapas 1 y 2
+
+| Aspecto | Antes | Ahora |
+|---|---|---|
+| `ng build` | ❌ Falla (prerender SSR) | ✅ Compila, sin SSR (estático en `www/`) |
+| `ng test` | ❌ No compila | ✅ 62 tests en 18 archivos |
+| Arquitectura | NgModules, `any`, estado mutable | Standalone, DTOs tipados, signals, rutas por feature |
+| `npm audit --omit=dev` | 11 vulnerabilidades | 0 |
+| CI | No había | GitHub Actions: tests + build |
+| Sesión | Se borraba al abrir la app | Persiste; si hay sesión, `/auth` redirige a la app; un 401 cierra la sesión |
+| Perfil / Comunidad | Pestañas en blanco | Perfil mínimo con cerrar sesión; Comunidad muestra "Próximamente" |
+
+### Discrepancias con la API corregidas (verificadas contra `chefencasa-back`)
+- **Despensa:** la API devuelve `almacenId` y `cantidadEnGramosOMl`. El front leía `cantidad` y `unidadDeMedida`, que no existen, así que las cantidades no se mostraban. Ahora también se usa `almacenId` para identificar cada ítem (lote) de la lista.
+- `IngredienteService.obtenerPorId` llamaba a `/Ingrediente/{id}`, que no existe. La ruta correcta es `/Ingredientes/{id}`.
+- La respuesta paginada trae `totalRegistros` (no `total`). El listado de recetas trae `calorias` y `cantidadLikes`, pero no `esSinGluten`.
+- El login es solo por correo (`LoginRequestDTO.Email`): la etiqueta "Usuario o correo" era engañosa.
+
+### Hallazgos en el backend (para el equipo de la API)
+1. **No hay autenticación JWT configurada.** `Program.cs` llama a `UseAuthentication()`, pero no hay `AddAuthentication().AddJwtBearer(...)`. Consecuencias:
+   - Ningún endpoint valida el token: todos son públicos.
+   - `POST /usuario/logout` tiene `[Authorize]` sin esquema configurado, así que probablemente responde 500 y el token nunca se revoca. El front limpia la sesión igual.
+2. **El cliente dice quién es** (`usuarioId` en la URL o el cuerpo) en Almacén, Cocina, Historial, Perfil y Comentarios. Con el punto 1, cualquiera puede leer o modificar los datos de otro usuario. Recomendación: activar JWT, poner `[Authorize]` en los controllers y obtener el usuario de `User.FindFirst(ClaimTypes.NameIdentifier)`.
+3. Los errores vienen con distintas claves (`message`, `mensaje`, `error`) y a veces incluyen `detalle` con el mensaje interno de la excepción. Conviene unificar en un solo formato (`ProblemDetails`) y no exponer detalles internos en producción.
+4. `CORS AllowAll` y `AdminController` (`robar-recetas`, `reajustar-medidas`) quedan abiertos sin autenticación.
+
+### Endpoints disponibles que el front aún no usa
+`POST /Cocina/preparar` (completar receta: descuenta la despensa y suma puntos) · `GET /Cocina/evaluar-faltantes/{recetaId}` · `POST /ListaCompra/agregar-faltantes` · `GET /Historial/usuario/{id}` · `GET /Receta/top` · `POST /Receta/buscar-avanzado` · `POST /Comunidad/valorar` · `POST /Comunidad/reportar` · `POST /Comentario` y `GET /Comentario/receta/{id}` · `GET/POST /PerfilSalud/...` (perfil de salud, consumo diario y resumen de calorías) · `GET /usuario/perfil/{id}` y `PUT /usuario/editar` (el servicio ya existe en el front).
+
+### Pendiente para las siguientes etapas
+- **Etapa 3:** pantallas de registro, verificación y recuperación de contraseña (los métodos de `AuthService` ya están tipados y probados). Perfil completo desde la API.
+- **Etapa 4:** bugs del buscador de ingredientes y del listado de recetas, fechas de caducidad (UTC frente a hora local), "Completar receta" con `/Cocina/preparar`, y un tema visual unificado (hoy la barra de pestañas se ve oscura en dispositivos en modo oscuro).
+- **Etapa 5:** Capacitor (Android/iOS) y guardar la sesión en almacenamiento seguro.
+- **Bundle:** el build standalone de Ionic deja todos los componentes usados en el bundle inicial (1,06 MB, unos 207 kB transferidos). Para una app que carga desde el dispositivo es aceptable. Si se vuelve un problema, se pueden usar componentes standalone con la carga diferida de `IonicModule`.
