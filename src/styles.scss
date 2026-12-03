@@ -4,13 +4,18 @@
 
 /* Los CSS de Ionic se cargan desde angular.json (styles), no se repiten aquí. */
 
-/* Forzamos el fondo oscuro de Ionic para la app entera */
-body {
-  --ion-background-color: #121212;
+/* Fondo oscuro de las pantallas de autenticación (login, registro…) */
+ion-content.fondo-auth {
+  --background: #030712;
 }
 
-/* Evita que el autocompletado de Chrome arruine el fondo oscuro del input nativo */
-ion-input {
+/* Permite saltos de línea en el mensaje de un ion-alert (p. ej. resumen al cocinar) */
+ion-alert.alerta-multilinea .alert-message {
+  white-space: pre-line;
+}
+
+/* Evita que el autocompletado de Chrome arruine el fondo oscuro de los inputs de autenticación */
+.fondo-auth ion-input {
   &::part(native) {
     &:-webkit-autofill,
     &:-webkit-autofill:hover,

@@ -20,6 +20,7 @@ import { ItemAlmacen } from '../../../core/models';
 import { AlmacenService } from '../../../core/services/almacen/almacen.service';
 import { AuthStore } from '../../../core/store/auth.store';
 import { diasRestantes } from '../../../core/utils/caducidad';
+import { parsearFechaLocal } from '../../../core/utils/fechas';
 import { mensajeDeError } from '../../../core/utils/http-error';
 import { AgregarIngredienteComponent } from '../agregar-ingrediente/agregar-ingrediente.component';
 
@@ -96,6 +97,22 @@ export class InventarioListComponent implements OnInit {
     if (data?.actualizado) {
       this.cargar();
     }
+  }
+
+  /** Texto del badge de caducidad. */
+  textoCaducidad(fecha: string | null): string {
+    const dias = diasRestantes(fecha);
+    if (dias === null) return '';
+    if (dias < 0) return dias === -1 ? 'Venció ayer' : `Venció hace ${-dias} días`;
+    if (dias === 0) return 'Vence hoy';
+    if (dias === 1) return 'Vence mañana';
+    return `Vence en ${dias} días`;
+  }
+
+  /** Fecha corta legible, p. ej. "7 dic". */
+  fechaCorta(fecha: string | null): string {
+    const local = parsearFechaLocal(fecha);
+    return local ? local.toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }) : '';
   }
 
   /** Color del badge según la urgencia de la caducidad. */

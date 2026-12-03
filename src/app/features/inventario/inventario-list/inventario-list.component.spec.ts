@@ -7,6 +7,7 @@ import { ItemAlmacen } from '../../../core/models';
 import { AlmacenService } from '../../../core/services/almacen/almacen.service';
 import { AuthStore } from '../../../core/store/auth.store';
 import { SESION_PRUEBA } from '../../../core/testing';
+import { aFechaLocal, sumarDias } from '../../../core/utils/fechas';
 import { InventarioListComponent } from './inventario-list.component';
 
 const ITEM: ItemAlmacen = {
@@ -67,11 +68,27 @@ describe('InventarioListComponent', () => {
     TestBed.inject(AuthStore).setUsuario(SESION_PRUEBA);
     listarPorUsuario.mockReturnValue(of([]));
     const componente = crear();
-    const enDias = (d: number) => new Date(Date.now() + d * 864e5).toISOString();
+    const enDias = (d: number) => aFechaLocal(sumarDias(new Date(), d));
 
     expect(componente.colorCaducidad(null)).toBe('medium');
     expect(componente.colorCaducidad(enDias(-2))).toBe('danger');
     expect(componente.colorCaducidad(enDias(2))).toBe('warning');
     expect(componente.colorCaducidad(enDias(10))).toBe('success');
+  });
+
+  it('describe la caducidad en días de calendario', () => {
+    TestBed.inject(AuthStore).setUsuario(SESION_PRUEBA);
+    listarPorUsuario.mockReturnValue(of([]));
+    const componente = crear();
+    const enDias = (d: number) => aFechaLocal(sumarDias(new Date(), d));
+
+    expect(componente.textoCaducidad(null)).toBe('');
+    expect(componente.textoCaducidad(enDias(-3))).toBe('Venció hace 3 días');
+    expect(componente.textoCaducidad(enDias(-1))).toBe('Venció ayer');
+    expect(componente.textoCaducidad(enDias(0))).toBe('Vence hoy');
+    expect(componente.textoCaducidad(enDias(1))).toBe('Vence mañana');
+    expect(componente.textoCaducidad(enDias(5))).toBe('Vence en 5 días');
+    // La API envía la fecha sin zona: "T00:00:00" no debe correrse al día anterior.
+    expect(componente.textoCaducidad(`${enDias(0)}T00:00:00`)).toBe('Vence hoy');
   });
 });

@@ -1,6 +1,8 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import {
+  IonButton,
   IonCard,
   IonCardContent,
   IonCardHeader,
@@ -18,13 +20,27 @@ import {
   InfiniteScrollCustomEvent,
   SearchbarCustomEvent
 } from '@ionic/angular/standalone';
-import { flameOutline, timeOutline } from 'ionicons/icons';
+import { alertCircleOutline, flameOutline, refreshOutline, searchOutline, timeOutline } from 'ionicons/icons';
+import { Subject, catchError, map, of, switchMap } from 'rxjs';
 
-import { RecetaResumen } from '../../../core/models';
+import { RecetaResumen, RespuestaPaginada } from '../../../core/models';
 import { RecetaService } from '../../../core/services/receta/receta.service';
+import { mensajeDeError } from '../../../core/utils/http-error';
 import { IMAGEN_RECETA_POR_DEFECTO, dificultadReceta, etiquetaDieta } from '../receta.utils';
 
 const TAMANO_PAGINA = 20;
+
+/** Pedido de una página: la búsqueda y el número de página viajan juntos. */
+interface PedidoPagina {
+  pagina: number;
+  busqueda: string;
+  /** Evento del scroll infinito a completar cuando llegue la respuesta. */
+  evento?: InfiniteScrollCustomEvent | null;
+}
+
+type ResultadoPagina =
+  | { ok: true; pedido: PedidoPagina; respuesta: RespuestaPaginada<RecetaResumen> }
+  | { ok: false; pedido: PedidoPagina; error: unknown };
 
 @Component({
   selector: 'app-recetas-list',
@@ -35,6 +51,7 @@ const TAMANO_PAGINA = 20;
     IonSearchbar,
     IonContent,
     IonSpinner,
+    IonButton,
     IonCard,
     IonCardHeader,
     IonCardSubtitle,
@@ -50,65 +67,85 @@ const TAMANO_PAGINA = 20;
 export class RecetasListComponent implements OnInit {
   private readonly recetaService = inject(RecetaService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly recetas = signal<RecetaResumen[]>([]);
   readonly cargando = signal(true);
   readonly hayMasRecetas = signal(true);
+  readonly mensajeError = signal<string | null>(null);
+  readonly textoBusqueda = signal('');
 
-  private paginaActual = 1;
-  private textoBusqueda = '';
+  /** Última página cargada con éxito. */
+  private paginaActual = 0;
+  private readonly pedidos$ = new Subject<PedidoPagina>();
 
   protected readonly iconTime = timeOutline;
   protected readonly iconFlame = flameOutline;
+  protected readonly iconAlerta = alertCircleOutline;
+  protected readonly iconReintentar = refreshOutline;
+  protected readonly iconBuscar = searchOutline;
   protected readonly imagenPorDefecto = IMAGEN_RECETA_POR_DEFECTO;
   protected readonly etiquetaDieta = etiquetaDieta;
   protected readonly dificultad = dificultadReceta;
 
   ngOnInit(): void {
-    this.cargarRecetas();
+    // switchMap cancela la petición anterior: una respuesta lenta de una
+    // búsqueda vieja ya no se mezcla con los resultados de la nueva.
+    this.pedidos$
+      .pipe(
+        switchMap((pedido) =>
+          this.recetaService.obtenerRecetas(pedido.pagina, TAMANO_PAGINA, pedido.busqueda).pipe(
+            map((respuesta): ResultadoPagina => ({ ok: true, pedido, respuesta })),
+            catchError((error: unknown) => of<ResultadoPagina>({ ok: false, pedido, error }))
+          )
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((resultado) => this.procesarResultado(resultado));
+
+    this.reiniciar();
   }
 
-  /**
-   * Carga la página actual y la agrega al listado.
-   * @param event evento del scroll infinito, para avisarle que terminó.
-   * @param reset true cuando cambia la búsqueda: vuelve a la página 1.
-   */
-  cargarRecetas(event?: InfiniteScrollCustomEvent | null, reset = false): void {
-    if (reset) {
-      this.paginaActual = 1;
-      this.recetas.set([]);
-      this.hayMasRecetas.set(true);
-      this.cargando.set(true);
-    }
-
-    this.recetaService.obtenerRecetas(this.paginaActual, TAMANO_PAGINA, this.textoBusqueda).subscribe({
-      next: (respuesta) => {
-        const nuevas = respuesta.data ?? [];
-        this.recetas.update((actuales) => [...actuales, ...nuevas]);
-
-        if (this.paginaActual >= respuesta.totalPaginas || nuevas.length === 0) {
-          this.hayMasRecetas.set(false);
-        }
-
-        this.cargando.set(false);
-        event?.target.complete();
-      },
-      error: (err: unknown) => {
-        console.error('Error al traer las recetas', err);
-        this.cargando.set(false);
-        event?.target.complete();
-      }
-    });
+  /** Vuelve a la página 1 con la búsqueda actual. */
+  reiniciar(): void {
+    this.paginaActual = 0;
+    this.recetas.set([]);
+    this.hayMasRecetas.set(true);
+    this.mensajeError.set(null);
+    this.cargando.set(true);
+    this.pedidos$.next({ pagina: 1, busqueda: this.textoBusqueda() });
   }
 
   buscarReceta(event: SearchbarCustomEvent): void {
-    this.textoBusqueda = event.detail.value ?? '';
-    this.cargarRecetas(null, true);
+    this.textoBusqueda.set((event.detail.value ?? '').trim());
+    this.reiniciar();
   }
 
   cargarMasRecetas(event: InfiniteScrollCustomEvent): void {
-    this.paginaActual++;
-    this.cargarRecetas(event);
+    this.pedidos$.next({ pagina: this.paginaActual + 1, busqueda: this.textoBusqueda(), evento: event });
+  }
+
+  private procesarResultado(resultado: ResultadoPagina): void {
+    const { pedido } = resultado;
+    this.cargando.set(false);
+    pedido.evento?.target.complete();
+
+    if (!resultado.ok) {
+      console.error('Error al traer las recetas', resultado.error);
+      // La página no avanza: el próximo scroll reintenta la misma.
+      if (pedido.pagina === 1) {
+        this.mensajeError.set(mensajeDeError(resultado.error, 'No pudimos cargar las recetas.'));
+      }
+      return;
+    }
+
+    const nuevas = resultado.respuesta.data ?? [];
+    this.paginaActual = pedido.pagina;
+    this.recetas.update((actuales) => (pedido.pagina === 1 ? nuevas : [...actuales, ...nuevas]));
+
+    if (pedido.pagina >= resultado.respuesta.totalPaginas || nuevas.length === 0) {
+      this.hayMasRecetas.set(false);
+    }
   }
 
   abrirReceta(id: number): void {

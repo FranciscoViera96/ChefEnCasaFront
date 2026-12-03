@@ -6,11 +6,6 @@
       </ion-button>
     </ion-buttons>
     <ion-title class="font-black text-white text-xl tracking-wide">Detalle Receta</ion-title>
-    <ion-buttons slot="end">
-      <ion-button (click)="toggleFavorita()">
-        <ion-icon [icon]="favorita() ? iconHeart : iconHeartOutline" class="text-white text-2xl"></ion-icon>
-      </ion-button>
-    </ion-buttons>
   </ion-toolbar>
 </ion-header>
 
@@ -101,6 +96,20 @@
       <h2 class="text-xl font-black text-gray-900">Ingredientes</h2>
     </div>
 
+    @if (evaluacion(); as evaluacion) {
+    @if (evaluacion.puedeCocinar) {
+    <p class="flex items-center text-sm font-semibold text-green-700 mb-3">
+      <ion-icon [icon]="iconDisponible" class="mr-1"></ion-icon>
+      Tienes todo lo necesario en tu despensa.
+    </p>
+    } @else {
+    <p class="flex items-center text-sm font-semibold text-amber-700 mb-3">
+      <ion-icon [icon]="iconAviso" class="mr-1"></ion-icon>
+      Te faltan {{ evaluacion.faltantes.length }} ingrediente(s) en tu despensa.
+    </p>
+    }
+    }
+
     @if (receta.ingredientes && receta.ingredientes.length > 0) {
     <ion-list class="rounded-2xl overflow-hidden bg-white">
       @for (ing of receta.ingredientes; track ing.ingredienteId) {
@@ -113,8 +122,15 @@
         <ion-label class="font-medium text-gray-800 capitalize">
           {{ ing.nombre }}
         </ion-label>
-        <span slot="end" class="text-gray-600 text-sm font-semibold">
+        <span slot="end" class="text-gray-600 text-sm font-semibold flex items-center">
           {{ ing.cantidad }} {{ ing.unidadMedida }}
+          @if (evaluacion()) {
+          @if (idsFaltantes().has(ing.ingredienteId)) {
+          <ion-icon [icon]="iconFalta" class="text-red-500 text-lg ml-2" aria-label="Falta en tu despensa"></ion-icon>
+          } @else {
+          <ion-icon [icon]="iconDisponible" class="text-green-600 text-lg ml-2" aria-label="Disponible"></ion-icon>
+          }
+          }
         </span>
       </ion-item>
       }
@@ -185,7 +201,9 @@
                 [disabled]="!puedeCompletar()"
                 (click)="completarReceta()">
       <ion-icon [icon]="iconDone" slot="start"></ion-icon>
-      @if (recetaCompletada()) {
+      @if (cocinando()) {
+      <ion-spinner name="crescent" class="mr-2"></ion-spinner> Registrando...
+      } @else if (recetaCompletada()) {
       ¡Receta completada!
       } @else if (puedeCompletar()) {
       Completar receta

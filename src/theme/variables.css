@@ -1,10 +1,11 @@
 /**
- * Ionic Dark Theme
+ * Tema de Chef en Casa
  * -----------------------------------------------------
- * For more info, please see:
+ * La app usa siempre el tema claro: las pantallas están diseñadas sobre
+ * fondo claro, y con la paleta "dark.system" el modo oscuro del teléfono
+ * oscurecía solo algunos componentes (barra de pestañas, listas…).
+ * Las pantallas de autenticación usan un fondo oscuro propio (.fondo-auth).
+ *
+ * Si más adelante se quiere modo oscuro, ver:
  * https://ionicframework.com/docs/theming/dark-mode
  */
-
-/* @import "@ionic/angular/css/palettes/dark.always.css"; */
-/* @import "@ionic/angular/css/palettes/dark.class.css"; */
-@import '@ionic/angular/css/palettes/dark.system.css';

@@ -1,5 +1,5 @@
-/** Imagen usada cuando la receta no trae una. TODO: reemplazar por un asset local. */
-export const IMAGEN_RECETA_POR_DEFECTO = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=800';
+/** Imagen local usada cuando la receta no trae una (funciona sin conexión). */
+export const IMAGEN_RECETA_POR_DEFECTO = 'img/receta-placeholder.svg';
 
 interface FlagsDieta {
   esVegano?: boolean;

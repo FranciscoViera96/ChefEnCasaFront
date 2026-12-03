@@ -23,7 +23,7 @@ import {
   ModalController
 } from '@ionic/angular/standalone';
 import { addCircleOutline, closeOutline, leafOutline, saveOutline, trashOutline } from 'ionicons/icons';
-import { Subject, debounceTime, distinctUntilChanged, switchMap } from 'rxjs';
+import { Observable, Subject, catchError, debounce, map, of, switchMap, tap, timer } from 'rxjs';
 
 import { AgregarAlmacenRequest, EstadoMadurez, Ingrediente } from '../../../core/models';
 import { AlmacenService } from '../../../core/services/almacen/almacen.service';
@@ -31,7 +31,9 @@ import { CatalogoService } from '../../../core/services/catalogo/catalogo.servic
 import { IngredienteService } from '../../../core/services/ingrediente/ingrediente.service';
 import { NotificacionService } from '../../../core/services/ui/notificacion.service';
 import { AuthStore } from '../../../core/store/auth.store';
-import { calcularFechaCaducidad, esFrutaOVerdura } from '../../../core/utils/caducidad';
+import { calcularFechaCaducidad, esFrutaOVerdura, esPerecederoPorDefecto } from '../../../core/utils/caducidad';
+import { mensajeDeError } from '../../../core/utils/http-error';
+import { unidadParaApi } from '../../../core/utils/unidades';
 
 /** Ingrediente elegido y aún no guardado en la despensa. */
 interface ItemBorrador {
@@ -40,8 +42,19 @@ interface ItemBorrador {
   unidadDeMedida: string;
   esPerecedero: boolean;
   madurez: EstadoMadurez;
+  /** Fecha local `YYYY-MM-DD`. */
   fechaCaducidad: string;
 }
+
+/** Filtros del buscador: texto y categoría se combinan. */
+interface FiltroBusqueda {
+  termino: string;
+  categoria: string;
+}
+
+/** La API de búsqueda exige al menos 2 caracteres. */
+export const MINIMO_CARACTERES_BUSQUEDA = 2;
+const ESPERA_ESCRITURA_MS = 400;
 
 /** Valor de un evento de Ionic (ionInput / ionChange) como string. */
 function valorEvento(event: Event): string {
@@ -89,7 +102,9 @@ export class AgregarIngredienteComponent implements OnInit {
   readonly categoriaSeleccionada = signal('');
   readonly resultados = signal<Ingrediente[]>([]);
   readonly buscando = signal(false);
-  private readonly busqueda$ = new Subject<string>();
+  readonly errorBusqueda = signal<string | null>(null);
+  /** Cada emisión dispara una búsqueda; `inmediata` evita el debounce (cambio de categoría). */
+  private readonly busqueda$ = new Subject<FiltroBusqueda & { inmediata: boolean }>();
 
   readonly borradores = signal<ItemBorrador[]>([]);
   readonly guardando = signal(false);
@@ -118,67 +133,81 @@ export class AgregarIngredienteComponent implements OnInit {
     });
   }
 
-  // TODO (etapa 4): si una búsqueda falla, el error corta el stream y el
-  // buscador deja de responder; y distinctUntilChanged impide repetir la
-  // misma búsqueda tras limpiar el campo. Ver docs/ANALISIS_INICIAL.md.
+  /**
+   * Un único flujo de búsqueda:
+   * - switchMap cancela la petición anterior (no se mezclan respuestas viejas),
+   * - catchError por petición: un fallo no corta el buscador,
+   * - sin distinctUntilChanged: repetir la misma búsqueda vuelve a consultar.
+   */
   private configurarBusquedaReactiva(): void {
     this.busqueda$
       .pipe(
-        debounceTime(400),
-        distinctUntilChanged(),
-        switchMap((termino) => {
-          this.buscando.set(true);
-          return this.ingredienteService.buscar(termino, 20);
-        }),
+        debounce((filtro) => (filtro.inmediata ? timer(0) : timer(ESPERA_ESCRITURA_MS))),
+        switchMap((filtro) => this.buscarIngredientes(filtro)),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe({
-        next: (data) => {
-          this.resultados.set(data ?? []);
-          this.buscando.set(false);
-        },
-        error: (err: unknown) => {
-          console.error('Error búsqueda', err);
-          this.buscando.set(false);
-        }
-      });
+      .subscribe((resultados) => this.resultados.set(resultados));
   }
 
-  onBuscar(event: Event): void {
-    const valor = valorEvento(event).trim();
-    this.termino.set(valor);
-    if (!valor) {
-      this.resultados.set([]);
-      return;
-    }
-    this.busqueda$.next(valor);
-  }
-
-  onCambiarCategoria(event: Event): void {
-    const categoria = valorEvento(event);
-    this.categoriaSeleccionada.set(categoria);
-    if (!categoria) {
-      this.resultados.set([]);
-      return;
+  private buscarIngredientes({ termino, categoria }: FiltroBusqueda): Observable<Ingrediente[]> {
+    const usarTexto = termino.length >= MINIMO_CARACTERES_BUSQUEDA;
+    if (!usarTexto && !categoria) {
+      this.buscando.set(false);
+      return of([]);
     }
 
     this.buscando.set(true);
-    this.ingredienteService.obtenerPorCategoria(categoria, 50).subscribe({
-      next: (data) => {
-        this.resultados.set(data ?? []);
+    this.errorBusqueda.set(null);
+
+    const peticion = usarTexto
+      ? this.ingredienteService
+          .buscar(termino, 30)
+          // Con categoría elegida, se filtra el resultado del texto.
+          .pipe(map((lista) => (categoria ? lista.filter((i) => i.categoria === categoria) : lista)))
+      : this.ingredienteService.obtenerPorCategoria(categoria, 50);
+
+    return peticion.pipe(
+      map((lista) => lista ?? []),
+      tap(() => this.buscando.set(false)),
+      catchError((err: unknown) => {
         this.buscando.set(false);
-      },
-      error: (err: unknown) => {
-        console.error('Error por categoría', err);
-        this.buscando.set(false);
-      }
-    });
+        this.errorBusqueda.set(mensajeDeError(err, 'No pudimos buscar ingredientes. Intenta de nuevo.'));
+        return of([]);
+      })
+    );
+  }
+
+  private emitirBusqueda(inmediata: boolean): void {
+    this.busqueda$.next({ termino: this.termino(), categoria: this.categoriaSeleccionada(), inmediata });
+  }
+
+  onBuscar(event: Event): void {
+    this.termino.set(valorEvento(event).trim());
+    this.emitirBusqueda(false);
+  }
+
+  onCambiarCategoria(event: Event): void {
+    this.categoriaSeleccionada.set(valorEvento(event));
+    this.emitirBusqueda(true);
   }
 
   limpiarFiltros(): void {
     this.termino.set('');
     this.categoriaSeleccionada.set('');
-    this.resultados.set([]);
+    this.errorBusqueda.set(null);
+    this.emitirBusqueda(true);
+  }
+
+  /** Mensaje de ayuda cuando no hay resultados que mostrar. */
+  get ayudaBusqueda(): string {
+    const termino = this.termino();
+    if (termino.length > 0 && termino.length < MINIMO_CARACTERES_BUSQUEDA && !this.categoriaSeleccionada()) {
+      return `Escribe al menos ${MINIMO_CARACTERES_BUSQUEDA} letras para buscar.`;
+    }
+    if (termino || this.categoriaSeleccionada()) {
+      return 'No encontramos ingredientes con esos filtros.';
+    }
+    return 'Escribe en el buscador o elige una categoría para ver ingredientes.';
   }
 
   agregarBorrador(ingrediente: Ingrediente): void {
@@ -188,18 +217,20 @@ export class AgregarIngredienteComponent implements OnInit {
       return;
     }
 
-    const esPerecedero = esFrutaOVerdura(ingrediente) || (ingrediente.diasVidaUtilEstimada ?? 0) > 0;
-    const fecha = calcularFechaCaducidad(ingrediente, 'normal');
+    const unidades = this.unidades();
+    // Frutas y verduras se cuentan por unidad; el resto, por peso.
+    const unidadSugerida = esFrutaOVerdura(ingrediente) ? 'Unidades' : 'Gramos';
+    const unidadDeMedida = unidades.includes(unidadSugerida) ? unidadSugerida : (unidades[0] ?? unidadSugerida);
 
     this.borradores.update((lista) => [
       ...lista,
       {
         ingrediente,
         cantidad: 1,
-        unidadDeMedida: this.unidades()[0] ?? 'Unidades',
-        esPerecedero,
+        unidadDeMedida,
+        esPerecedero: esPerecederoPorDefecto(ingrediente),
         madurez: 'normal',
-        fechaCaducidad: fecha.toISOString()
+        fechaCaducidad: calcularFechaCaducidad(ingrediente, 'normal')
       }
     ]);
   }
@@ -225,19 +256,15 @@ export class AgregarIngredienteComponent implements OnInit {
 
   onCambiarMadurez(item: ItemBorrador, event: Event): void {
     const madurez = valorEvento(event) as EstadoMadurez;
-    const fecha = calcularFechaCaducidad(item.ingrediente, madurez);
-    this.actualizarBorrador(item, { madurez, fechaCaducidad: fecha.toISOString() });
+    this.actualizarBorrador(item, { madurez, fechaCaducidad: calcularFechaCaducidad(item.ingrediente, madurez) });
   }
 
   onCambiarFecha(item: ItemBorrador, event: Event): void {
+    // ion-input type="date" entrega `YYYY-MM-DD`: se guarda tal cual (sin pasar por UTC).
     const valor = valorEvento(event);
     if (valor) {
-      this.actualizarBorrador(item, { fechaCaducidad: new Date(valor).toISOString() });
+      this.actualizarBorrador(item, { fechaCaducidad: valor });
     }
-  }
-
-  fechaSoloDia(fechaIso: string): string {
-    return fechaIso ? fechaIso.substring(0, 10) : '';
   }
 
   cerrar(actualizado = false): void {
@@ -261,7 +288,7 @@ export class AgregarIngredienteComponent implements OnInit {
       usuarioId,
       ingredienteId: b.ingrediente.ingredienteId,
       cantidad: b.cantidad,
-      unidadDeMedida: b.unidadDeMedida,
+      unidadDeMedida: unidadParaApi(b.unidadDeMedida),
       esPerecedero: b.esPerecedero,
       fechaCaducidad: b.esPerecedero ? b.fechaCaducidad : null
     }));
@@ -276,7 +303,7 @@ export class AgregarIngredienteComponent implements OnInit {
       error: (err: unknown) => {
         console.error('Error guardando almacén', err);
         this.guardando.set(false);
-        this.notificacion.error('No pudimos guardar. Intenta de nuevo.');
+        this.notificacion.error(mensajeDeError(err, 'No pudimos guardar. Intenta de nuevo.'));
       }
     });
   }

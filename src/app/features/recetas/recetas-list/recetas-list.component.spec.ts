@@ -1,7 +1,8 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { InfiniteScrollCustomEvent, SearchbarCustomEvent, provideIonicAngular } from '@ionic/angular/standalone';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { RecetaResumen, RespuestaPaginada } from '../../../core/models';
 import { RecetaService } from '../../../core/services/receta/receta.service';
@@ -73,5 +74,49 @@ describe('RecetasListComponent', () => {
 
     expect(obtenerRecetas).toHaveBeenLastCalledWith(1, 20, 'pollo');
     expect(componente.recetas().map((r) => r.recetaId)).toEqual([9]);
+  });
+
+  it('si la primera página falla muestra el error y permite reintentar', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    obtenerRecetas
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500, error: { message: 'Servidor caído' } })))
+      .mockReturnValueOnce(of(pagina([1], 1, 1)));
+    const componente = crear();
+
+    expect(componente.mensajeError()).toBe('Servidor caído');
+    expect(componente.cargando()).toBe(false);
+
+    componente.reiniciar();
+    expect(componente.mensajeError()).toBeNull();
+    expect(componente.recetas().map((r) => r.recetaId)).toEqual([1]);
+  });
+
+  it('si falla una página siguiente no avanza y el próximo scroll la reintenta', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    obtenerRecetas
+      .mockReturnValueOnce(of(pagina([1], 1, 3)))
+      .mockReturnValueOnce(throwError(() => new Error('x')))
+      .mockReturnValueOnce(of(pagina([2], 2, 3)));
+    const componente = crear();
+    const evento = { target: { complete: vi.fn() } } as unknown as InfiniteScrollCustomEvent;
+
+    componente.cargarMasRecetas(evento);
+    expect(componente.mensajeError()).toBeNull();
+    expect(componente.recetas().length).toBe(1);
+
+    componente.cargarMasRecetas(evento);
+    expect(obtenerRecetas).toHaveBeenLastCalledWith(2, 20, '');
+    expect(componente.recetas().map((r) => r.recetaId)).toEqual([1, 2]);
+  });
+
+  it('una búsqueda sin resultados deja la lista vacía y sin más páginas', () => {
+    obtenerRecetas.mockReturnValueOnce(of(pagina([1], 1, 1))).mockReturnValueOnce(of(pagina([], 1, 0)));
+    const componente = crear();
+
+    componente.buscarReceta({ detail: { value: '  zzz  ' } } as SearchbarCustomEvent);
+
+    expect(obtenerRecetas).toHaveBeenLastCalledWith(1, 20, 'zzz');
+    expect(componente.recetas()).toEqual([]);
+    expect(componente.hayMasRecetas()).toBe(false);
   });
 });

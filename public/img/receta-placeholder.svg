@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="Receta sin imagen">
+  <rect width="800" height="450" fill="#dcfce7"/>
+  <g fill="none" stroke="#16a34a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <!-- plato -->
+    <circle cx="400" cy="235" r="105"/>
+    <circle cx="400" cy="235" r="62" stroke-width="8" opacity=".55"/>
+    <!-- tenedor -->
+    <path d="M232 130v70a22 22 0 0 0 22 22v118"/>
+    <path d="M210 130v70a22 22 0 0 0 22 22M254 130v70a22 22 0 0 1-22 22"/>
+    <!-- cuchillo -->
+    <path d="M568 340V130c-30 22-38 60-38 92h38"/>
+  </g>
+</svg>

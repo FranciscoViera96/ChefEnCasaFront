@@ -65,15 +65,10 @@
         </p>
 
         @if (item.esPerecedero && dias !== null) {
-        <ion-badge [color]="colorCaducidad(item.fechaCaducidad)" class="mt-1">
-          @if (dias < 0) {
-          Vencido
-          } @else if (dias === 0) {
-          Vence hoy
-          } @else {
-          Vence en {{ dias }} día(s)
-          }
-        </ion-badge>
+        <div class="flex items-center gap-2 mt-1">
+          <ion-badge [color]="colorCaducidad(item.fechaCaducidad)">{{ textoCaducidad(item.fechaCaducidad) }}</ion-badge>
+          <span class="text-xs text-gray-400">{{ fechaCorta(item.fechaCaducidad) }}</span>
+        </div>
         }
       </div>
 
