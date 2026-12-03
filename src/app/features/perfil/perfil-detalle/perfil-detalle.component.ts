@@ -17,7 +17,9 @@ import {
   ViewWillEnter
 } from '@ionic/angular/standalone';
 import {
+  chevronForwardOutline,
   chatbubbleOutline,
+  fitnessOutline,
   createOutline,
   heartOutline,
   logOutOutline,
@@ -27,11 +29,13 @@ import {
   trophyOutline
 } from 'ionicons/icons';
 
-import { PerfilUsuario } from '../../../core/models';
+import { PerfilSalud, PerfilUsuario } from '../../../core/models';
 import { AuthService } from '../../../core/services/auth/auth.service';
+import { SaludService } from '../../../core/services/salud/salud.service';
 import { UsuarioService } from '../../../core/services/usuario/usuario.service';
 import { AuthStore } from '../../../core/store/auth.store';
 import { mensajeDeError } from '../../../core/utils/http-error';
+import { categoriaImc, resumirFiltrosSalud } from '../../../core/utils/nutricion';
 import { EditarPerfilComponent, ResultadoEditarPerfil } from '../editar-perfil/editar-perfil.component';
 import { progresoNivel } from '../perfil.utils';
 
@@ -57,6 +61,7 @@ import { progresoNivel } from '../perfil.utils';
 export class PerfilDetalleComponent implements ViewWillEnter {
   private readonly authService = inject(AuthService);
   private readonly usuarioService = inject(UsuarioService);
+  private readonly saludService = inject(SaludService);
   private readonly authStore = inject(AuthStore);
   private readonly modalCtrl = inject(ModalController);
   private readonly router = inject(Router);
@@ -67,6 +72,18 @@ export class PerfilDetalleComponent implements ViewWillEnter {
   readonly cargando = signal(false);
   readonly mensajeError = signal<string | null>(null);
   readonly cerrandoSesion = signal(false);
+
+  /** Perfil de salud: undefined mientras carga o si falló, null si aún no existe. */
+  readonly salud = signal<PerfilSalud | null | undefined>(undefined);
+  readonly categoriaImc = computed(() => {
+    const salud = this.salud();
+    return salud?.imc ? categoriaImc(salud.imc) : null;
+  });
+  /** Resumen de los filtros activos, p. ej. "Vegana · Sin gluten · 2 alergias". */
+  readonly filtrosSalud = computed(() => {
+    const salud = this.salud();
+    return salud ? resumirFiltrosSalud(salud) : '';
+  });
 
   readonly progreso = computed(() => {
     const perfil = this.perfil();
@@ -81,10 +98,36 @@ export class PerfilDetalleComponent implements ViewWillEnter {
   protected readonly iconEditar = createOutline;
   protected readonly iconSalir = logOutOutline;
   protected readonly iconReintentar = refreshOutline;
+  protected readonly iconSalud = fitnessOutline;
+  protected readonly iconIr = chevronForwardOutline;
 
   /** Ionic mantiene viva la pestaña: refrescamos cada vez que se muestra (los puntos cambian al cocinar). */
   ionViewWillEnter(): void {
     this.cargarPerfil();
+    this.cargarSalud();
+  }
+
+  /** El perfil de salud es secundario: si falla, la tarjeta simplemente no se muestra. */
+  cargarSalud(): void {
+    const usuarioId = this.sesion()?.usuarioId;
+    if (!usuarioId) return;
+
+    this.saludService.obtenerPerfil(usuarioId).subscribe({
+      next: (salud) => this.salud.set(salud),
+      error: (err: unknown) => {
+        console.warn('No se pudo cargar el perfil de salud', err);
+        this.salud.set(undefined);
+      }
+    });
+  }
+
+  abrirSalud(): void {
+    this.router.navigate(['/tabs/perfil/salud']);
+  }
+
+  refrescar(event: RefresherCustomEvent): void {
+    this.cargarSalud();
+    this.cargarPerfil(event);
   }
 
   cargarPerfil(event?: RefresherCustomEvent): void {
@@ -135,3 +178,4 @@ export class PerfilDetalleComponent implements ViewWillEnter {
     });
   }
 }
+

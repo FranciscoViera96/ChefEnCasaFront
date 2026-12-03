@@ -10,7 +10,7 @@
 </ion-header>
 
 <ion-content class="ion-padding" style="--background: #f3f4f6;">
-  <ion-refresher slot="fixed" (ionRefresh)="cargarPerfil($event)">
+  <ion-refresher slot="fixed" (ionRefresh)="refrescar($event)">
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
@@ -56,6 +56,30 @@
       Te faltan {{ perfil.puntosParaSiguienteNivel }} puntos para el nivel {{ perfil.nivel + 1 }}.
     </p>
   </div>
+
+  <!-- Salud -->
+  @if (salud() !== undefined) {
+  <button type="button" class="w-full text-left bg-white rounded-2xl shadow-sm p-4 mt-4 flex items-center"
+          (click)="abrirSalud()" data-test="tarjeta-salud">
+    <ion-icon [icon]="iconSalud" class="text-green-600 text-3xl mr-3 shrink-0"></ion-icon>
+    <div class="flex-1 min-w-0">
+      @if (salud(); as salud) {
+      <p class="font-black text-gray-900">Mi salud</p>
+      <p class="text-sm text-gray-700">
+        <b>{{ salud.necesidadCalorica }} kcal</b> al día · IMC {{ salud.imc }}
+        @if (categoriaImc(); as categoria) { ({{ categoria.texto }}) }
+      </p>
+      @if (filtrosSalud()) {
+      <p class="text-xs text-gray-500 truncate">{{ filtrosSalud() }}</p>
+      }
+      } @else {
+      <p class="font-black text-gray-900">Completa tu perfil de salud</p>
+      <p class="text-sm text-gray-600">Calcula tus calorías y filtra recetas según tu dieta y alergias.</p>
+      }
+    </div>
+    <ion-icon [icon]="iconIr" class="text-gray-400 text-xl shrink-0"></ion-icon>
+  </button>
+  }
 
   <!-- Estadísticas -->
   <div class="grid grid-cols-2 gap-3 mt-4">

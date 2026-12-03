@@ -4,8 +4,9 @@ import { Router, provideRouter } from '@angular/router';
 import { ModalController, provideIonicAngular } from '@ionic/angular/standalone';
 import { of, throwError } from 'rxjs';
 
-import { PerfilUsuario } from '../../../core/models';
+import { PerfilSalud, PerfilUsuario } from '../../../core/models';
 import { AuthService } from '../../../core/services/auth/auth.service';
+import { SaludService } from '../../../core/services/salud/salud.service';
 import { UsuarioService } from '../../../core/services/usuario/usuario.service';
 import { AuthStore } from '../../../core/store/auth.store';
 import { SESION_PRUEBA } from '../../../core/testing';
@@ -27,19 +28,22 @@ describe('PerfilDetalleComponent', () => {
   let obtenerPerfil: ReturnType<typeof vi.fn>;
   let logout: ReturnType<typeof vi.fn>;
   let crearModal: ReturnType<typeof vi.fn>;
+  let obtenerSalud: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     localStorage.clear();
     obtenerPerfil = vi.fn();
     logout = vi.fn().mockReturnValue(of(undefined));
     crearModal = vi.fn();
+    obtenerSalud = vi.fn().mockReturnValue(of(null));
     TestBed.configureTestingModule({
       imports: [PerfilDetalleComponent],
       providers: [
         provideIonicAngular(),
         provideRouter([]),
         { provide: UsuarioService, useValue: { obtenerPerfil } },
-        { provide: AuthService, useValue: { logout } }
+        { provide: AuthService, useValue: { logout } },
+        { provide: SaludService, useValue: { obtenerPerfil: obtenerSalud } }
       ]
     });
     TestBed.overrideProvider(ModalController, { useValue: { create: crearModal } });
@@ -98,5 +102,43 @@ describe('PerfilDetalleComponent', () => {
     expect(logout).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/auth/login'], { replaceUrl: true });
     expect(componente.cerrandoSesion()).toBe(false);
+  });
+
+  describe('tarjeta de salud', () => {
+    it('invita a completar el perfil si aún no existe', () => {
+      obtenerPerfil.mockReturnValue(of(PERFIL));
+      const fixture = TestBed.createComponent(PerfilDetalleComponent);
+      fixture.componentInstance.ionViewWillEnter();
+      fixture.detectChanges();
+
+      expect(obtenerSalud).toHaveBeenCalledWith('u-1');
+      expect(fixture.nativeElement.querySelector('[data-test=tarjeta-salud]').textContent).toContain('Completa tu perfil de salud');
+    });
+
+    it('muestra calorías, IMC y filtros', () => {
+      obtenerPerfil.mockReturnValue(of(PERFIL));
+      obtenerSalud.mockReturnValue(
+        of({ necesidadCalorica: 1800, imc: 22.5, esVegano: false, esVegetariano: true, esCeliaco: false, intoleranteLactosa: false, alergias: [{ ingredienteId: 1, nombreIngrediente: 'Maní' }] } as PerfilSalud)
+      );
+      const fixture = TestBed.createComponent(PerfilDetalleComponent);
+      fixture.componentInstance.ionViewWillEnter();
+      fixture.detectChanges();
+
+      const texto = fixture.nativeElement.querySelector('[data-test=tarjeta-salud]').textContent;
+      expect(texto).toContain('1800 kcal');
+      expect(texto).toContain('Peso normal');
+      expect(texto).toContain('Vegetariana · 1 alergia');
+    });
+
+    it('si falla, no muestra la tarjeta', () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      obtenerPerfil.mockReturnValue(of(PERFIL));
+      obtenerSalud.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      const fixture = TestBed.createComponent(PerfilDetalleComponent);
+      fixture.componentInstance.ionViewWillEnter();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-test=tarjeta-salud]')).toBeNull();
+    });
   });
 });

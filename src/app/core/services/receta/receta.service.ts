@@ -10,14 +10,25 @@ export class RecetaService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/Receta`;
 
-  /** Listado paginado con búsqueda opcional por texto. */
-  obtenerRecetas(pagina = 1, tamanoPagina = 20, busqueda = ''): Observable<RespuestaPaginada<RecetaResumen>> {
+  /**
+   * Listado paginado con búsqueda opcional por texto.
+   * Con `usuarioId`, la API excluye las recetas que no calzan con su dieta y alergias.
+   */
+  obtenerRecetas(
+    pagina = 1,
+    tamanoPagina = 20,
+    busqueda = '',
+    usuarioId?: string
+  ): Observable<RespuestaPaginada<RecetaResumen>> {
     // Ojo: la API recibe el tamaño como `tamañoPagina` (con ñ).
     let params = new HttpParams().set('pagina', pagina).set('tamañoPagina', tamanoPagina);
 
     const termino = busqueda.trim();
     if (termino) {
       params = params.set('busqueda', termino);
+    }
+    if (usuarioId) {
+      params = params.set('usuarioId', usuarioId);
     }
 
     return this.http.get<RespuestaPaginada<RecetaResumen>>(this.apiUrl, { params });

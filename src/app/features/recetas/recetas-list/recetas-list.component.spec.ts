@@ -5,7 +5,10 @@ import { InfiniteScrollCustomEvent, SearchbarCustomEvent, provideIonicAngular } 
 import { of, throwError } from 'rxjs';
 
 import { RecetaResumen, RespuestaPaginada } from '../../../core/models';
+import { PerfilSalud } from '../../../core/models';
 import { RecetaService } from '../../../core/services/receta/receta.service';
+import { SaludService } from '../../../core/services/salud/salud.service';
+import { SESION_PRUEBA } from '../../../core/testing';
 import { RecetasListComponent } from './recetas-list.component';
 
 const receta = (id: number): RecetaResumen => ({
@@ -28,14 +31,24 @@ const pagina = (ids: number[], paginaActual: number, totalPaginas: number): Resp
 
 describe('RecetasListComponent', () => {
   let obtenerRecetas: ReturnType<typeof vi.fn>;
+  let obtenerSalud: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    localStorage.setItem('chef_sesion', JSON.stringify(SESION_PRUEBA));
     obtenerRecetas = vi.fn();
+    obtenerSalud = vi.fn().mockReturnValue(of(null));
     TestBed.configureTestingModule({
       imports: [RecetasListComponent],
-      providers: [provideIonicAngular(), provideRouter([]), { provide: RecetaService, useValue: { obtenerRecetas } }]
+      providers: [
+        provideIonicAngular(),
+        provideRouter([]),
+        { provide: RecetaService, useValue: { obtenerRecetas } },
+        { provide: SaludService, useValue: { obtenerPerfil: obtenerSalud } }
+      ]
     });
   });
+
+  afterEach(() => localStorage.clear());
 
   const crear = () => {
     const fixture = TestBed.createComponent(RecetasListComponent);
@@ -47,7 +60,7 @@ describe('RecetasListComponent', () => {
     obtenerRecetas.mockReturnValue(of(pagina([1, 2], 1, 3)));
     const componente = crear();
 
-    expect(obtenerRecetas).toHaveBeenCalledWith(1, 20, '');
+    expect(obtenerRecetas).toHaveBeenCalledWith(1, 20, '', 'u-1');
     expect(componente.recetas().map((r) => r.recetaId)).toEqual([1, 2]);
     expect(componente.hayMasRecetas()).toBe(true);
     expect(componente.cargando()).toBe(false);
@@ -60,7 +73,7 @@ describe('RecetasListComponent', () => {
 
     componente.cargarMasRecetas({ target: { complete } } as unknown as InfiniteScrollCustomEvent);
 
-    expect(obtenerRecetas).toHaveBeenLastCalledWith(2, 20, '');
+    expect(obtenerRecetas).toHaveBeenLastCalledWith(2, 20, '', 'u-1');
     expect(componente.recetas().map((r) => r.recetaId)).toEqual([1, 2]);
     expect(componente.hayMasRecetas()).toBe(false);
     expect(complete).toHaveBeenCalled();
@@ -72,7 +85,7 @@ describe('RecetasListComponent', () => {
 
     componente.buscarReceta({ detail: { value: 'pollo' } } as SearchbarCustomEvent);
 
-    expect(obtenerRecetas).toHaveBeenLastCalledWith(1, 20, 'pollo');
+    expect(obtenerRecetas).toHaveBeenLastCalledWith(1, 20, 'pollo', 'u-1');
     expect(componente.recetas().map((r) => r.recetaId)).toEqual([9]);
   });
 
@@ -105,7 +118,7 @@ describe('RecetasListComponent', () => {
     expect(componente.recetas().length).toBe(1);
 
     componente.cargarMasRecetas(evento);
-    expect(obtenerRecetas).toHaveBeenLastCalledWith(2, 20, '');
+    expect(obtenerRecetas).toHaveBeenLastCalledWith(2, 20, '', 'u-1');
     expect(componente.recetas().map((r) => r.recetaId)).toEqual([1, 2]);
   });
 
@@ -115,8 +128,47 @@ describe('RecetasListComponent', () => {
 
     componente.buscarReceta({ detail: { value: '  zzz  ' } } as SearchbarCustomEvent);
 
-    expect(obtenerRecetas).toHaveBeenLastCalledWith(1, 20, 'zzz');
+    expect(obtenerRecetas).toHaveBeenLastCalledWith(1, 20, 'zzz', 'u-1');
     expect(componente.recetas()).toEqual([]);
     expect(componente.hayMasRecetas()).toBe(false);
+  });
+
+  describe('filtros de salud', () => {
+    const salud = (cambios: Partial<PerfilSalud> = {}) =>
+      ({ esVegano: true, esVegetariano: true, esCeliaco: false, intoleranteLactosa: false, alergias: [], ...cambios }) as PerfilSalud;
+
+    it('muestra los filtros que aplica la API sin recargar la primera vez', () => {
+      obtenerRecetas.mockReturnValue(of(pagina([1], 1, 1)));
+      obtenerSalud.mockReturnValue(of(salud()));
+      const componente = crear();
+
+      componente.ionViewWillEnter();
+
+      expect(componente.filtrosSalud()).toBe('Vegana');
+      expect(obtenerRecetas).toHaveBeenCalledTimes(1);
+    });
+
+    it('recarga el listado si el usuario cambió su dieta o alergias', () => {
+      obtenerRecetas.mockReturnValue(of(pagina([1], 1, 1)));
+      obtenerSalud.mockReturnValueOnce(of(salud())).mockReturnValueOnce(of(salud())).mockReturnValueOnce(
+        of(salud({ alergias: [{ ingredienteId: 3, nombreIngrediente: 'Maní' }] }))
+      );
+      const componente = crear();
+
+      componente.ionViewWillEnter();
+      componente.ionViewWillEnter(); // sin cambios
+      expect(obtenerRecetas).toHaveBeenCalledTimes(1);
+
+      componente.ionViewWillEnter(); // agregó una alergia
+      expect(obtenerRecetas).toHaveBeenCalledTimes(2);
+      expect(componente.filtrosSalud()).toBe('Vegana · 1 alergia');
+    });
+
+    it('sin perfil de salud no muestra filtros', () => {
+      obtenerRecetas.mockReturnValue(of(pagina([1], 1, 1)));
+      const componente = crear();
+      componente.ionViewWillEnter();
+      expect(componente.filtrosSalud()).toBe('');
+    });
   });
 });

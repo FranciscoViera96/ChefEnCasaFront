@@ -30,11 +30,19 @@ describe('RecetaService', () => {
     service.obtenerRecetas(1, 20, '   ').subscribe();
     const req = httpMock.expectOne((r) => r.url === base);
     expect(req.request.params.has('busqueda')).toBe(false);
+    expect(req.request.params.has('usuarioId')).toBe(false);
     req.flush({ data: [], totalRegistros: 0, paginaActual: 1, totalPaginas: 0 });
   });
 
   it('obtiene el detalle por id', () => {
     service.obtenerPorId(7).subscribe();
     httpMock.expectOne(`${base}/7`).flush({});
+  });
+
+  it('envía el usuario para que la API aplique sus filtros de salud', () => {
+    service.obtenerRecetas(1, 20, '', 'u-1').subscribe();
+    const req = httpMock.expectOne((r) => r.url === base);
+    expect(req.request.params.get('usuarioId')).toBe('u-1');
+    req.flush({ data: [], totalRegistros: 0, paginaActual: 1, totalPaginas: 0 });
   });
 });

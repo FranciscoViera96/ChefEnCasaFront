@@ -21,8 +21,7 @@ export const TABS_ROUTES: Routes = [
       },
       {
         path: 'perfil',
-        loadComponent: () =>
-          import('../../../features/perfil/perfil-detalle/perfil-detalle.component').then((m) => m.PerfilDetalleComponent)
+        loadChildren: () => import('../../../features/perfil/perfil.routes').then((m) => m.PERFIL_ROUTES)
       },
       { path: '', redirectTo: 'recetas', pathMatch: 'full' }
     ]
