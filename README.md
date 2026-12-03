@@ -42,12 +42,13 @@ src/app/
 │   ├── guards/                     # authGuard / invitadoGuard
 │   ├── utils/                      # funciones puras de negocio (caducidad, errores)
 │   └── layout/tabs/                # navegación por pestañas
+├── shared/components/              # componentes de UI reutilizables entre features
 └── features/<feature>/             # pantallas; cada una con su <feature>.routes.ts
-    ├── auth/        login
+    ├── auth/        login, registro, verificación, recuperar contraseña
     ├── recetas/     listado, detalle
     ├── inventario/  despensa, agregar ingredientes
     ├── comunidad/   (próximamente)
-    └── perfil/      perfil y cierre de sesión
+    └── perfil/      perfil (nivel, rango), edición de datos, cierre de sesión
 ```
 
 ### Convenciones
@@ -57,6 +58,7 @@ src/app/
 - Estado de la pantalla con **signals**. La app es *zoneless*: un valor que no es signal no se vuelve a dibujar al cambiar.
 - Los servicios solo hacen HTTP. Las reglas de negocio van en `core/utils` como funciones puras con su spec.
 - Los mensajes de error de la API se obtienen con `mensajeDeError()`.
+- Las validaciones de formulario compartidas están en `core/utils/validadores.ts` (correo, contraseña, código, límites de la BD).
 - Cada servicio, utilidad y componente tiene su `*.spec.ts` al lado.
 
 ## Documentación

@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-03 · Rama revisada: `claude/affectionate-goodall-lhx731` (commit `8633d38`)
 
-> **Actualización (etapas 1 y 2 completadas):** ver la sección [Estado tras las etapas 1 y 2](#9-estado-tras-las-etapas-1-y-2) al final. Las secciones 1 a 8 describen el código tal como estaba antes de los cambios.
+> **Actualización (etapas 1 a 3 completadas):** ver las secciones [9](#9-estado-tras-las-etapas-1-y-2) y [10](#10-etapa-3-autenticación-completa-y-perfil) al final. Las secciones 1 a 8 describen el código tal como estaba antes de los cambios.
 
 ## 1. Resumen
 
@@ -180,7 +180,37 @@ Observaciones sobre el contrato:
 `POST /Cocina/preparar` (completar receta: descuenta la despensa y suma puntos) · `GET /Cocina/evaluar-faltantes/{recetaId}` · `POST /ListaCompra/agregar-faltantes` · `GET /Historial/usuario/{id}` · `GET /Receta/top` · `POST /Receta/buscar-avanzado` · `POST /Comunidad/valorar` · `POST /Comunidad/reportar` · `POST /Comentario` y `GET /Comentario/receta/{id}` · `GET/POST /PerfilSalud/...` (perfil de salud, consumo diario y resumen de calorías) · `GET /usuario/perfil/{id}` y `PUT /usuario/editar` (el servicio ya existe en el front).
 
 ### Pendiente para las siguientes etapas
-- **Etapa 3:** pantallas de registro, verificación y recuperación de contraseña (los métodos de `AuthService` ya están tipados y probados). Perfil completo desde la API.
+- ~~**Etapa 3:** registro, verificación, recuperación de contraseña y perfil completo~~ → hecho, ver sección 10.
 - **Etapa 4:** bugs del buscador de ingredientes y del listado de recetas, fechas de caducidad (UTC frente a hora local), "Completar receta" con `/Cocina/preparar`, y un tema visual unificado (hoy la barra de pestañas se ve oscura en dispositivos en modo oscuro).
 - **Etapa 5:** Capacitor (Android/iOS) y guardar la sesión en almacenamiento seguro.
 - **Bundle:** el build standalone de Ionic deja todos los componentes usados en el bundle inicial (1,06 MB, unos 207 kB transferidos). Para una app que carga desde el dispositivo es aceptable. Si se vuelve un problema, se pueden usar componentes standalone con la carga diferida de `IonicModule`.
+
+## 10. Etapa 3: autenticación completa y perfil
+
+### Qué se agregó
+| Pantalla | Ruta | Endpoints |
+|---|---|---|
+| Registro | `/auth/registro` | `POST /usuario/create` |
+| Verificación de cuenta | `/auth/verificacion?email=` | `POST /usuario/verificar`, `POST /usuario/reenviar-codigo` |
+| Recuperar contraseña (2 pasos) | `/auth/recuperar` | `POST /usuario/forgot-password`, `POST /usuario/reset-password` |
+| Perfil (nivel, rango, estadísticas) | `/tabs/perfil` | `GET /usuario/perfil/{id}` |
+| Editar perfil (modal) | — | `PUT /usuario/editar` |
+
+Flujos:
+- **Registro → verificación → login:** el correo viaja precargado en cada paso.
+- **Login con cuenta sin verificar (403):** lleva a la verificación con un aviso.
+- **Reenvío de código:** queda bloqueado 60 s después de cada envío.
+- **Perfil:** se refresca cada vez que se abre la pestaña o se desliza hacia abajo, y sincroniza el nombre y los puntos de la sesión.
+
+Reglas del front:
+- Contraseña de al menos 8 caracteres, con letras y números (`core/utils/validadores.ts`).
+- Código de 6 dígitos.
+- Correo validado sin los espacios que agrega el autocompletado.
+- Límites de largo iguales a los de la base de datos.
+
+### Hallazgos en el backend (complementan la sección 9)
+1. **La API no valida la contraseña** (ni largo ni complejidad). El front exige 8 caracteres con letras y números, pero la regla debe estar también en la API.
+2. **`PUT /usuario/editar` sobrescribe el teléfono** y `GET /usuario/perfil` no lo devuelve. Si el usuario solo cambia su nombre, el teléfono queda en `null`. El front lo advierte en el formulario. Solución en la API: devolver `TelefonoPrefijo/TelefonoNumero` en `PerfilUsuarioDTO`, o no tocar el teléfono cuando viene `null`.
+3. **Los códigos se generan con `new Random()`**, que no es criptográficamente seguro, y **no hay límite de intentos**. Un código de 6 dígitos que vive 15 minutos se puede adivinar por fuerza bruta. Recomendación: `RandomNumberGenerator.GetInt32(100000, 1000000)`, un límite de intentos por código y rate limiting en `verificar`, `reset-password` y `login`.
+4. **Enumeración de cuentas:** `reenviar-codigo` y `verificar` responden "Usuario no encontrado", lo que revela si un correo está registrado. `forgot-password` sí lo hace bien (responde siempre lo mismo).
+5. **El `ResetToken` se guarda en texto plano** en la tabla de usuarios. Convendría guardar su hash.
