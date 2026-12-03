@@ -38,4 +38,19 @@ describe('AuthStore', () => {
     expect(store.estaLogueado()).toBe(false);
     expect(localStorage.getItem('chef_sesion')).toBeNull();
   });
+
+  it('actualizarDatos cambia nombre y puntos sin perder el token', () => {
+    const store = crear();
+    store.setUsuario(SESION);
+    store.actualizarDatos({ nombre: 'Ana María', puntos: 50 });
+
+    expect(store.usuario()).toEqual({ ...SESION, nombre: 'Ana María', puntos: 50 });
+    expect(JSON.parse(localStorage.getItem('chef_sesion')!).nombre).toBe('Ana María');
+  });
+
+  it('actualizarDatos no hace nada sin sesión', () => {
+    const store = crear();
+    store.actualizarDatos({ nombre: 'X' });
+    expect(store.usuario()).toBeNull();
+  });
 });

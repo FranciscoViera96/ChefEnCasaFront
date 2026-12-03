@@ -1,0 +1,96 @@
+<ion-content class="ion-padding">
+  <app-auth-card titulo="Recuperar contraseña"
+                 [subtitulo]="paso() === 'email' ? 'Te enviaremos un código a tu correo.' : 'Ingresa el código y tu nueva contraseña.'">
+
+    @if (mensajeError(); as mensaje) {
+    <app-mensaje-alerta [mensaje]="mensaje" />
+    } @else if (mensajeInfo(); as mensaje) {
+    <app-mensaje-alerta [mensaje]="mensaje" tipo="exito" />
+    }
+
+    @if (paso() === 'email') {
+    <form [formGroup]="emailForm" (ngSubmit)="solicitarCodigo()">
+      <div class="mb-6">
+        <ion-input label="Correo electrónico" labelPlacement="stacked" fill="outline" color="danger" mode="md"
+                   formControlName="email" type="email" inputmode="email" autocomplete="email"
+                   placeholder="tucorreo@ejemplo.com"
+                   errorText="Ingresa un correo válido." class="text-white">
+          <ion-icon slot="start" [icon]="iconMail" class="text-gray-400 mr-3 ml-2"></ion-icon>
+        </ion-input>
+      </div>
+
+      <ion-button expand="block" color="danger" type="submit" class="font-bold h-12 rounded-lg"
+                  [disabled]="emailForm.invalid || cargando()">
+        @if (cargando()) {
+        <ion-spinner name="crescent" class="mr-2"></ion-spinner> Enviando...
+        } @else {
+        <ion-icon [icon]="iconEnviar" slot="start"></ion-icon> Enviar código
+        }
+      </ion-button>
+    </form>
+    } @else {
+    <p class="text-sm text-gray-400 mb-4">
+      Código enviado a <span class="font-bold text-gray-200">{{ email }}</span>.
+      <a class="text-red-500 font-semibold cursor-pointer" (click)="cambiarCorreo()">Cambiar</a>
+    </p>
+
+    <form [formGroup]="resetForm" (ngSubmit)="restablecer()">
+      <div class="mb-4">
+        <ion-input label="Código" labelPlacement="stacked" fill="outline" color="danger" mode="md"
+                   formControlName="token" inputmode="numeric" autocomplete="one-time-code" [maxlength]="6"
+                   placeholder="123456" helperText="El código expira 15 minutos después de enviado."
+                   errorText="El código tiene 6 dígitos." class="text-white tracking-widest">
+          <ion-icon slot="start" [icon]="iconCodigo" class="text-gray-400 mr-3 ml-2"></ion-icon>
+        </ion-input>
+      </div>
+
+      <div class="mb-4">
+        <ion-input label="Nueva contraseña" labelPlacement="stacked" fill="outline" color="danger" mode="md"
+                   formControlName="newPassword" [type]="verClave() ? 'text' : 'password'" autocomplete="new-password"
+                   placeholder="••••••••" helperText="Mínimo 8 caracteres, con letras y números."
+                   [errorText]="mensajeContrasena(resetForm.controls.newPassword.errors) ?? ''" class="text-white">
+          <ion-icon slot="start" [icon]="iconLock" class="text-gray-400 mr-3 ml-2"></ion-icon>
+          <ion-button fill="clear" slot="end" (click)="verClave.set(!verClave())" class="m-0" aria-label="Mostrar contraseña">
+            <ion-icon slot="icon-only" [icon]="verClave() ? iconEyeOff : iconEye" class="text-gray-400"></ion-icon>
+          </ion-button>
+        </ion-input>
+      </div>
+
+      <div class="mb-1">
+        <ion-input label="Confirmar contraseña" labelPlacement="stacked" fill="outline" color="danger" mode="md"
+                   formControlName="confirmarPassword" [type]="verClave() ? 'text' : 'password'" autocomplete="new-password"
+                   placeholder="••••••••" errorText="Confirma tu contraseña." class="text-white">
+          <ion-icon slot="start" [icon]="iconLock" class="text-gray-400 mr-3 ml-2"></ion-icon>
+        </ion-input>
+      </div>
+      @if (resetForm.hasError('noCoinciden') && resetForm.controls.confirmarPassword.touched) {
+      <p class="text-xs text-red-400 mb-3 ml-1">Las contraseñas no coinciden.</p>
+      }
+
+      <ion-button expand="block" color="danger" type="submit" class="font-bold h-12 rounded-lg mt-4"
+                  [disabled]="resetForm.invalid || cargando()">
+        @if (cargando()) {
+        <ion-spinner name="crescent" class="mr-2"></ion-spinner> Guardando...
+        } @else {
+        <ion-icon [icon]="iconLock" slot="start"></ion-icon> Cambiar contraseña
+        }
+      </ion-button>
+    </form>
+
+    <ion-button expand="block" fill="clear" color="medium" class="mt-3 text-sm"
+                [disabled]="cargando() || cuentaRegresiva.segundos() > 0" (click)="solicitarCodigo()">
+      <ion-icon [icon]="iconReenviar" slot="start"></ion-icon>
+      @if (cuentaRegresiva.segundos() > 0) {
+      Reenviar código en {{ cuentaRegresiva.segundos() }} s
+      } @else {
+      Reenviar código
+      }
+    </ion-button>
+    }
+
+    <div class="text-center mt-4 pt-4 border-t border-gray-800">
+      <a routerLink="/auth/login" class="text-xs text-red-500 font-bold no-underline">Volver a iniciar sesión</a>
+    </div>
+
+  </app-auth-card>
+</ion-content>

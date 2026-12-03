@@ -22,3 +22,8 @@ ion-input {
     }
   }
 }
+
+/* Permite que la etiqueta de un ion-checkbox ocupe varias líneas en vez de cortarse */
+ion-checkbox.checkbox-multilinea::part(label) {
+  white-space: normal;
+}
