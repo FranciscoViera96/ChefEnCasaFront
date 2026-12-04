@@ -1,0 +1,75 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="success">
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/inventario" text="" class="text-white"></ion-back-button>
+    </ion-buttons>
+    <ion-title class="font-black text-white text-xl">Lista de compras</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding" style="--background: #f3f4f6;">
+
+  <ion-refresher slot="fixed" (ionRefresh)="cargar($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  @if (cargando()) {
+  <div class="flex justify-center items-center h-full mt-20">
+    <ion-spinner name="crescent" color="success"></ion-spinner>
+  </div>
+  } @else if (mensajeError(); as mensaje) {
+  <div class="flex flex-col items-center justify-center mt-20 text-center">
+    <ion-icon [icon]="iconAlerta" class="text-red-500 text-5xl mb-2"></ion-icon>
+    <p class="text-gray-700 font-medium mb-4">{{ mensaje }}</p>
+    <ion-button color="success" (click)="cargar()">
+      <ion-icon [icon]="iconReintentar" slot="start"></ion-icon>
+      Reintentar
+    </ion-button>
+  </div>
+  } @else if (items().length === 0) {
+  <div class="flex flex-col items-center justify-center mt-16 text-center px-6" data-test="lista-vacia">
+    <ion-icon [icon]="iconCarro" class="text-gray-400 text-6xl mb-3"></ion-icon>
+    <h2 class="text-xl font-black text-gray-800">Tu lista está vacía</h2>
+    <p class="text-gray-500 mb-4">En Recomendados puedes agregar lo que te falta para las recetas que casi puedes cocinar.</p>
+    <ion-button color="success" shape="round" (click)="abrirRecomendados()">
+      <ion-icon [icon]="iconRecomendados" slot="start"></ion-icon>
+      Ver recomendados
+    </ion-button>
+  </div>
+  } @else {
+  <p class="text-sm text-gray-600 mb-3">Marca lo que compraste y pásalo a tu despensa con un toque.</p>
+
+  @for (grupo of grupos(); track grupo.categoria) {
+  <h2 class="text-xs font-bold uppercase tracking-wide text-gray-500 mt-4 mb-1">{{ grupo.categoria }}</h2>
+  <div class="bg-white border border-gray-200 rounded-2xl overflow-hidden">
+    @for (item of grupo.items; track item.detalleId) {
+    <div class="flex items-center px-3 py-2 border-b border-gray-100 last:border-b-0" data-test="item-lista">
+      <ion-checkbox color="success" class="mr-3" [checked]="item.comprado" (ionChange)="alternarComprado(item)"
+                    [attr.aria-label]="'Comprado: ' + item.nombre"></ion-checkbox>
+      <div class="flex-1 min-w-0" [class.opacity-50]="item.comprado">
+        <p class="font-semibold text-gray-900 capitalize" [class.line-through]="item.comprado">{{ item.nombre }}</p>
+        <p class="text-xs text-gray-500">{{ formatearCantidad(item.cantidad) }}</p>
+      </div>
+      <ion-button fill="clear" color="medium" size="small" (click)="quitar(item)" [attr.aria-label]="'Quitar ' + item.nombre">
+        <ion-icon [icon]="iconQuitar" slot="icon-only"></ion-icon>
+      </ion-button>
+    </div>
+    }
+  </div>
+  }
+  }
+</ion-content>
+
+@if (comprados() > 0) {
+<ion-footer class="ion-no-border">
+  <ion-toolbar class="px-3 pb-2" style="--background: #f3f4f6;">
+    <ion-button expand="block" color="success" shape="round" [disabled]="pasando()" (click)="pasarADespensa()"
+                data-test="pasar-despensa">
+      @if (pasando()) {
+      <ion-spinner name="dots" slot="start"></ion-spinner>
+      }
+      Pasar {{ comprados() }} comprado(s) a la despensa
+    </ion-button>
+  </ion-toolbar>
+</ion-footer>
+}

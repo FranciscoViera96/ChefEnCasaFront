@@ -19,6 +19,7 @@ import {
 import {
   alertCircleOutline,
   arrowBackOutline,
+  cartOutline,
   checkmarkCircle,
   checkmarkCircleOutline,
   checkmarkDoneOutline,
@@ -33,6 +34,7 @@ import {
 
 import { EvaluacionFaltantes, RecetaDetalle, ResultadoCocina } from '../../../core/models';
 import { CocinaService } from '../../../core/services/cocina/cocina.service';
+import { ListaCompraService } from '../../../core/services/lista-compra/lista-compra.service';
 import { RecetaService } from '../../../core/services/receta/receta.service';
 import { NotificacionService } from '../../../core/services/ui/notificacion.service';
 import { AuthStore } from '../../../core/store/auth.store';
@@ -68,6 +70,11 @@ export class RecetaDetalleComponent implements OnInit {
   private readonly authStore = inject(AuthStore);
   private readonly alertCtrl = inject(AlertController);
   private readonly notificacion = inject(NotificacionService);
+  private readonly listaCompraService = inject(ListaCompraService);
+
+  /** Mientras se envían los faltantes a la lista de compras. */
+  readonly agregandoFaltantes = signal(false);
+  protected readonly iconCarro = cartOutline;
 
   readonly receta = signal<RecetaDetalle | null>(null);
   readonly cargando = signal(true);
@@ -160,6 +167,27 @@ export class RecetaDetalleComponent implements OnInit {
       error: (err: unknown) => {
         console.warn('No se pudo evaluar la despensa', err);
         this.evaluacion.set(null);
+      }
+    });
+  }
+
+  /** Envía lo que falta (según la despensa) a la lista de compras. */
+  agregarFaltantesALista(): void {
+    const faltantes = this.evaluacion()?.faltantes ?? [];
+    const usuarioId = this.authStore.usuario()?.usuarioId;
+    if (!usuarioId || faltantes.length === 0 || this.agregandoFaltantes()) return;
+
+    this.agregandoFaltantes.set(true);
+    this.listaCompraService.agregarFaltantes(usuarioId, faltantes).subscribe({
+      next: () => {
+        this.agregandoFaltantes.set(false);
+        void this.notificacion.conAccion('Agregamos lo que falta a tu lista.', 'Ver lista', () =>
+          this.router.navigate(['/tabs/inventario/lista-compra'])
+        );
+      },
+      error: (err: unknown) => {
+        this.agregandoFaltantes.set(false);
+        void this.notificacion.error(mensajeDeError(err, 'No pudimos actualizar tu lista de compras.'));
       }
     });
   }

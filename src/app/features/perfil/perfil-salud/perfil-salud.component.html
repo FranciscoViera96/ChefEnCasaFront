@@ -1,0 +1,172 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="success">
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/perfil" text="" class="text-white"></ion-back-button>
+    </ion-buttons>
+    <ion-title class="font-black text-white text-xl tracking-wide">Mi salud</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding" style="--background: #f3f4f6;">
+  @if (cargando()) {
+  <div class="flex justify-center mt-10">
+    <ion-spinner name="crescent" color="success"></ion-spinner>
+  </div>
+  } @else if (mensajeError(); as mensaje) {
+  <div class="flex flex-col items-center mt-10 text-center">
+    <p class="text-gray-700 font-medium mb-3">{{ mensaje }}</p>
+    <ion-button color="success" (click)="cargar()">
+      <ion-icon [icon]="iconReintentar" slot="start"></ion-icon>
+      Reintentar
+    </ion-button>
+  </div>
+  } @else {
+  <form [formGroup]="form" (ngSubmit)="guardar()" class="pb-24">
+
+    @if (!perfilGuardado()) {
+    <p class="text-sm text-gray-600 mb-4">
+      Con estos datos calculamos tus calorías diarias y filtramos las recetas que no son para ti.
+    </p>
+    }
+
+    <!-- Resultado -->
+    @if (vistaPrevia(); as r) {
+    <div class="bg-white rounded-2xl shadow-sm p-4 mb-4" data-test="resultado">
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div>
+          <p class="text-xs text-gray-500">IMC</p>
+          <p class="text-xl font-black text-gray-900">{{ r.imc }}</p>
+          <p class="text-xs font-semibold"
+             [class.text-green-700]="categoriaImc()?.color === 'success'"
+             [class.text-amber-600]="categoriaImc()?.color === 'warning'"
+             [class.text-red-600]="categoriaImc()?.color === 'danger'">{{ categoriaImc()?.texto }}</p>
+        </div>
+        <div class="border-x border-gray-200">
+          <p class="text-xs text-gray-500">Tu meta diaria</p>
+          <p class="text-xl font-black text-green-700">{{ r.caloriasObjetivo }}</p>
+          <p class="text-xs text-gray-500">kcal</p>
+        </div>
+        <div>
+          <p class="text-xs text-gray-500">Máximo</p>
+          <p class="text-xl font-black text-gray-900">{{ r.caloriasMantencion }}</p>
+          <p class="text-xs text-gray-500">kcal (mantención)</p>
+        </div>
+      </div>
+      <div class="flex justify-around mt-3 pt-3 border-t border-gray-100 text-sm text-gray-700">
+        <span><b>{{ r.proteinas }} g</b> proteínas</span>
+        <span><b>{{ r.carbohidratos }} g</b> carbos</span>
+        <span><b>{{ r.grasas }} g</b> grasas</span>
+      </div>
+      <p class="text-xs text-gray-400 mt-2 text-center">Metabolismo basal: {{ r.tmb }} kcal · Fórmula de Mifflin-St Jeor</p>
+    </div>
+    }
+
+    <!-- Datos físicos -->
+    <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+      <h2 class="font-black text-gray-900 text-lg mb-3">Datos físicos</h2>
+
+      <ion-segment formControlName="sexo" color="success" class="mb-4" aria-label="Sexo">
+        <ion-segment-button value="F"><ion-label>Mujer</ion-label></ion-segment-button>
+        <ion-segment-button value="M"><ion-label>Hombre</ion-label></ion-segment-button>
+      </ion-segment>
+      @if (form.controls.sexo.touched && form.controls.sexo.invalid) {
+      <ion-note color="danger" class="block text-xs -mt-3 mb-3">Elige una opción (la fórmula de calorías la necesita).</ion-note>
+      }
+
+      <ion-input label="Fecha de nacimiento" labelPlacement="stacked" fill="outline" color="success" mode="md"
+                 type="date" formControlName="fechaNacimiento" [max]="hoy" class="mb-4"
+                 [errorText]="'Debes tener entre ' + limites.edadMin + ' y ' + limites.edadMax + ' años.'">
+      </ion-input>
+
+      <div class="flex gap-2">
+        <ion-input label="Peso (kg)" labelPlacement="stacked" fill="outline" color="success" mode="md"
+                   type="number" inputmode="decimal" formControlName="peso" class="flex-1"
+                   [min]="limites.pesoMin" [max]="limites.pesoMax"
+                   [errorText]="limites.pesoMin + ' a ' + limites.pesoMax + ' kg'">
+        </ion-input>
+        <ion-input label="Altura (cm)" labelPlacement="stacked" fill="outline" color="success" mode="md"
+                   type="number" inputmode="numeric" formControlName="altura" class="flex-1"
+                   [min]="limites.alturaMin" [max]="limites.alturaMax"
+                   [errorText]="limites.alturaMin + ' a ' + limites.alturaMax + ' cm'">
+        </ion-input>
+      </div>
+    </div>
+
+    <!-- Actividad y meta -->
+    <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+      <h2 class="font-black text-gray-900 text-lg mb-3">Actividad y meta</h2>
+
+      <ion-select label="Actividad física" labelPlacement="stacked" fill="outline" mode="md" interface="action-sheet"
+                  formControlName="nivelActividad" class="mb-4">
+        @for (nivel of nivelesActividad; track nivel.valor) {
+        <ion-select-option [value]="nivel.valor">{{ nivel.valor }} · {{ nivel.descripcion }}</ion-select-option>
+        }
+      </ion-select>
+
+      <ion-select label="Meta" labelPlacement="stacked" fill="outline" mode="md" interface="action-sheet"
+                  formControlName="metaFisica">
+        @for (meta of metas; track meta.valor) {
+        <ion-select-option [value]="meta.valor">{{ meta.valor }} · {{ meta.descripcion }}</ion-select-option>
+        }
+      </ion-select>
+    </div>
+
+    <!-- Dieta -->
+    <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+      <h2 class="font-black text-gray-900 text-lg">Dieta</h2>
+      <p class="text-xs text-gray-500 mb-2">Solo verás recetas compatibles.</p>
+      <ion-list lines="none">
+        <ion-item><ion-toggle formControlName="esVegetariano" color="success">Vegetariana</ion-toggle></ion-item>
+        <ion-item><ion-toggle formControlName="esVegano" color="success">Vegana</ion-toggle></ion-item>
+        <ion-item><ion-toggle formControlName="esCeliaco" color="success">Sin gluten (celiaquía)</ion-toggle></ion-item>
+        <ion-item><ion-toggle formControlName="intoleranteLactosa" color="success">Sin lácteos (lactosa)</ion-toggle></ion-item>
+      </ion-list>
+    </div>
+
+    <!-- Alergias -->
+    <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+      <h2 class="font-black text-gray-900 text-lg">Alergias</h2>
+      <p class="text-xs text-gray-500 mb-2">
+        Ocultamos las recetas que las contengan, también en sus variantes (p. ej. "leche" incluye "leche descremada").
+      </p>
+
+      @if (alergias().length > 0) {
+      <div class="flex flex-wrap mb-2" data-test="alergias">
+        @for (alergia of alergias(); track alergia.ingredienteId) {
+        <ion-chip color="danger" (click)="quitarAlergia(alergia.ingredienteId)" [attr.aria-label]="'Quitar ' + alergia.nombreIngrediente">
+          <ion-label class="capitalize">{{ alergia.nombreIngrediente }}</ion-label>
+          <ion-icon [icon]="iconQuitar"></ion-icon>
+        </ion-chip>
+        }
+      </div>
+      }
+
+      <ion-searchbar placeholder="Buscar ingrediente..." [debounce]="0" (ionInput)="onBuscarAlergia($event)"
+                     class="px-0"></ion-searchbar>
+      @if (buscandoAlergia()) {
+      <div class="flex justify-center py-2"><ion-spinner name="dots" color="success"></ion-spinner></div>
+      }
+      @if (resultadosAlergia().length > 0) {
+      <ion-list class="rounded-xl overflow-hidden border border-gray-100" data-test="resultados-alergia">
+        @for (ing of resultadosAlergia(); track ing.ingredienteId) {
+        <ion-item button lines="inset" (click)="agregarAlergia(ing)">
+          <ion-label class="capitalize">{{ ing.nombreEspanol }}</ion-label>
+          <ion-icon [icon]="iconAgregar" slot="end" color="success"></ion-icon>
+        </ion-item>
+        }
+      </ion-list>
+      }
+    </div>
+
+    <ion-button expand="block" color="success" type="submit" class="font-bold"
+                [disabled]="guardando()">
+      @if (guardando()) {
+      <ion-spinner name="crescent"></ion-spinner>
+      } @else {
+      <ion-icon [icon]="iconGuardar" slot="start"></ion-icon>
+      Guardar
+      }
+    </ion-button>
+  </form>
+  }
+</ion-content>

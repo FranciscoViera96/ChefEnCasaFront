@@ -1,4 +1,4 @@
-import { unidadParaApi } from './unidades';
+import { formatearCantidad, unidadParaApi } from './unidades';
 
 describe('unidadParaApi', () => {
   it('traduce los plurales que el conversor de la API no reconoce', () => {
@@ -12,5 +12,15 @@ describe('unidadParaApi', () => {
     for (const unidad of ['Gramos', 'Kilos', 'Mililitros', 'Litros', 'Cucharadas', 'Cucharaditas', 'Tazas', 'Dientes']) {
       expect(unidadParaApi(unidad)).toBe(unidad);
     }
+  });
+});
+
+describe('formatearCantidad', () => {
+  it('muestra gramos, kilos o "a gusto"', () => {
+    expect(formatearCantidad(0)).toBe('a gusto');
+    expect(formatearCantidad(20)).toBe('20 g');
+    expect(formatearCantidad(150.4)).toBe('150 g');
+    expect(formatearCantidad(1000)).toBe('1 kg');
+    expect(formatearCantidad(1250)).toBe('1,3 kg');
   });
 });

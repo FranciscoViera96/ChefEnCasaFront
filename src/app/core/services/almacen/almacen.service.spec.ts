@@ -43,4 +43,16 @@ describe('AlmacenService', () => {
     expect(lista.request.body).toEqual([item]);
     lista.flush({ message: 'ok' });
   });
+
+  it('edita y elimina un lote', () => {
+    const datos = { cantidadEnGramosOMl: 300, esPerecedero: true, fechaCaducidad: '2026-12-20' };
+    service.editar('u-1', 'a-9', datos).subscribe();
+    const editar = httpMock.expectOne(`${base}/u-1/a-9`);
+    expect(editar.request.method).toBe('PUT');
+    expect(editar.request.body).toEqual(datos);
+    editar.flush(null);
+
+    service.eliminar('u-1', 'a-9').subscribe();
+    expect(httpMock.expectOne(`${base}/u-1/a-9`).request.method).toBe('DELETE');
+  });
 });

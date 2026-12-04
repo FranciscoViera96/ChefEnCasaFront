@@ -11,6 +11,11 @@ export const TABS_ROUTES: Routes = [
         loadChildren: () => import('../../../features/recetas/recetas.routes').then((m) => m.RECETAS_ROUTES)
       },
       {
+        path: 'recomendados',
+        loadComponent: () =>
+          import('../../../features/recomendados/recomendados.component').then((m) => m.RecomendadosComponent)
+      },
+      {
         path: 'inventario',
         loadChildren: () => import('../../../features/inventario/inventario.routes').then((m) => m.INVENTARIO_ROUTES)
       },
@@ -21,8 +26,7 @@ export const TABS_ROUTES: Routes = [
       },
       {
         path: 'perfil',
-        loadComponent: () =>
-          import('../../../features/perfil/perfil-detalle/perfil-detalle.component').then((m) => m.PerfilDetalleComponent)
+        loadChildren: () => import('../../../features/perfil/perfil.routes').then((m) => m.PERFIL_ROUTES)
       },
       { path: '', redirectTo: 'recetas', pathMatch: 'full' }
     ]

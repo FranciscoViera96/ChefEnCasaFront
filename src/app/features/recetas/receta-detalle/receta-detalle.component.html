@@ -107,6 +107,11 @@
       <ion-icon [icon]="iconAviso" class="mr-1"></ion-icon>
       Te faltan {{ evaluacion.faltantes.length }} ingrediente(s) en tu despensa.
     </p>
+    <ion-button size="small" fill="outline" color="success" class="mb-3" [disabled]="agregandoFaltantes()"
+                (click)="agregarFaltantesALista()" data-test="faltantes-a-lista">
+      <ion-icon [icon]="iconCarro" slot="start"></ion-icon>
+      Agregar a mi lista de compras
+    </ion-button>
     }
     }
 

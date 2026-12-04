@@ -2,7 +2,10 @@
   <ion-toolbar color="success">
     <ion-title class="font-black text-white text-2xl tracking-wide mt-2">Mi Despensa</ion-title>
     <ion-buttons slot="end">
-      <ion-button (click)="abrirAgregar()">
+      <ion-button (click)="abrirLista()" aria-label="Lista de compras">
+        <ion-icon [icon]="iconCarro" class="text-white text-2xl"></ion-icon>
+      </ion-button>
+      <ion-button (click)="abrirAgregar()" aria-label="Agregar ingrediente">
         <ion-icon [icon]="iconAdd" class="text-white text-3xl"></ion-icon>
       </ion-button>
     </ion-buttons>
@@ -39,11 +42,41 @@
     </ion-button>
   </div>
   } @else {
-  <div>
-    @for (item of items(); track item.almacenId) {
-    @let dias = diasRestantes(item.fechaCaducidad);
+  @let s = secciones();
+  @if (s.vencidos.length > 0) {
+  <h2 class="text-sm font-black uppercase tracking-wide text-red-700 mb-2" data-test="seccion-vencidos">
+    Vencidos ({{ s.vencidos.length }})
+  </h2>
+  <p class="text-xs text-gray-500 -mt-1 mb-2">No se usan en recetas ni al cocinar. Revísalos o elimínalos.</p>
+  @for (item of s.vencidos; track item.almacenId) {
+  <ng-container *ngTemplateOutlet="fila; context: { $implicit: item }"></ng-container>
+  }
+  }
 
-    <div class="bg-white border border-gray-200 rounded-2xl shadow-sm p-3 mb-3 flex items-center">
+  @if (s.porVencer.length > 0) {
+  <h2 class="text-sm font-black uppercase tracking-wide text-amber-700 mb-2 mt-4" data-test="seccion-por-vencer">
+    Por vencer ({{ s.porVencer.length }})
+  </h2>
+  <p class="text-xs text-gray-500 -mt-1 mb-2">Úsalos primero: Recomendados prioriza recetas con estos ingredientes.</p>
+  @for (item of s.porVencer; track item.almacenId) {
+  <ng-container *ngTemplateOutlet="fila; context: { $implicit: item }"></ng-container>
+  }
+  }
+
+  @if (s.resto.length > 0) {
+  @if (s.vencidos.length > 0 || s.porVencer.length > 0) {
+  <h2 class="text-sm font-black uppercase tracking-wide text-gray-600 mb-2 mt-4">El resto ({{ s.resto.length }})</h2>
+  }
+  @for (item of s.resto; track item.almacenId) {
+  <ng-container *ngTemplateOutlet="fila; context: { $implicit: item }"></ng-container>
+  }
+  }
+  }
+
+  <ng-template #fila let-item>
+    @let dias = diasRestantes(item.fechaCaducidad);
+    <button type="button" class="w-full text-left bg-white border border-gray-200 rounded-2xl shadow-sm p-3 mb-3 flex items-center"
+            (click)="abrirOpciones(item)" data-test="item-despensa">
 
       @if (item.imagenUrl) {
       <img [src]="item.imagenUrl"
@@ -60,9 +93,7 @@
           {{ item.nombreIngrediente || 'Ingrediente #' + item.ingredienteId }}
         </h3>
         <!-- La API normaliza la cantidad a gramos o mililitros. -->
-        <p class="text-sm text-gray-600 font-medium">
-          {{ item.cantidadEnGramosOMl }} g/ml
-        </p>
+        <p class="text-sm text-gray-600 font-medium">{{ formatearCantidad(item.cantidadEnGramosOMl) }}</p>
 
         @if (item.esPerecedero && dias !== null) {
         <div class="flex items-center gap-2 mt-1">
@@ -72,8 +103,7 @@
         }
       </div>
 
-    </div>
-    }
-  </div>
-  }
+      <ion-icon [icon]="iconMas" class="text-gray-400 text-xl" aria-hidden="true"></ion-icon>
+    </button>
+  </ng-template>
 </ion-content>
