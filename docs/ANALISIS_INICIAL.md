@@ -259,7 +259,7 @@ Reglas del front:
 1. **`ConversionesMedidas` no reconoce los plurales de su propio catálogo:** "Unidades", "Manojos", "Porciones" y "Pizcas" (los devuelve `/Catalogos/unidades-medida`). La conversión cae al caso por defecto y guarda la cantidad como gramos: "3 Unidades" de huevo quedan como 3 g en vez de 150 g. El front ya envía el singular, pero la API debería normalizar (minúsculas, sin plural) o el catálogo debería usar los nombres que el conversor entiende.
 2. **Los lotes solo se fusionan si `FechaCaducidad` es exactamente igual.** Si llega una fecha con hora (como hacía el front antes), cada ingreso crea un lote aparte. Conviene comparar solo `.Date`.
 3. **`/Cocina/preparar` consume lotes vencidos** (FEFO sin filtrar `EstaVencido`). Se puede "cocinar" con ingredientes vencidos y `evaluar-faltantes` los cuenta como disponibles. Decidir si es intencional; si no, excluirlos o avisar.
-4. **No existen favoritos** en la API (ni tabla ni endpoint). Si se quieren, hay que diseñarlos.
+4. **Favoritos sin endpoint:** la entidad `RecetaFavorita` y su tabla existen en la API, pero ningún controlador las expone. *(Corregido: antes este punto decía que no había tabla.)*
 5. **`ListaCompra` no tiene `GET`:** se puede agregar faltantes (`POST /ListaCompra/agregar-faltantes`), pero no hay forma de leer la lista. Esto bloquea la pantalla de lista de compras.
 
 ### Pendiente
@@ -296,3 +296,47 @@ Ver [`HOJA_DE_RUTA.md`](HOJA_DE_RUTA.md).
 - `GET /PerfilSalud/{id}` responde **404** cuando el usuario no tiene perfil. Funciona (el front lo trata como "sin perfil"), pero el navegador lo registra como error. Se podría responder `200` con `null`.
 - El perfil tiene condiciones médicas (diabetes, hipertensión, colesterol) que la API guarda pero no usa: las recetas no tienen datos de azúcar ni sodio para filtrar. Por eso no se muestran.
 
+## 13. Etapa 6: Recomendados, lista de compras y despensa
+
+### Qué se agregó
+| Pantalla | Ruta | Endpoints |
+|---|---|---|
+| Para ti (Recomendados) | `/tabs/recomendados` | `GET /Receta/recomendadas?usuarioId=&limite=`, `POST /ListaCompra/agregar-faltantes` |
+| Lista de compras | `/tabs/inventario/lista-compra` | `GET /ListaCompra/{id}`, `PUT` y `DELETE /ListaCompra/{id}/items/{detalleId}`, `POST /ListaCompra/{id}/pasar-a-despensa` |
+| Despensa por urgencia, editar y eliminar | `/tabs/inventario` | `PUT` y `DELETE /Almacen/{id}/{almacenId}` |
+| Detalle de receta: "Agregar a mi lista de compras" | `/tabs/recetas/:id` | `POST /ListaCompra/agregar-faltantes` |
+
+- **Recomendados** (pestaña "Para ti"):
+  - Grupos *Puedes cocinarlas ya* y *Te falta poco*.
+  - Cada tarjeta muestra la cobertura (%), cuántos ingredientes tienes, los que vencen pronto y lo que falta con su cantidad.
+  - Se puede agregar a la lista lo que falta de una receta, o de todas a la vez (un ingrediente repetido se suma una sola vez).
+  - Se recalcula cada vez que se entra a la pestaña.
+  - Si no hay resultados, muestra el umbral que definió el administrador e invita a ir a la despensa.
+- **Lista de compras:**
+  - Agrupada por categoría, con lo pendiente primero.
+  - Marcar y quitar ítems son cambios optimistas: si la API falla, se revierten.
+  - "Pasar N comprados a la despensa" los agrega con la vida útil del catálogo y los saca de la lista.
+- **Despensa:**
+  - Secciones *Vencidos*, *Por vencer* (≤ 3 días) y *El resto*, ordenadas por caducidad.
+  - Al tocar un ingrediente se puede editar la cantidad (g/ml) y la fecha, o eliminarlo.
+  - Las cantidades se muestran como "250 g" o "1,2 kg".
+  - Se recarga al volver a la pestaña: cocinar o pasar compras la modifican.
+
+### Algoritmo (en la API, `MotorRecomendaciones`)
+- Cobertura = promedio, sobre los ingredientes de la receta, de `min(stock / requerido, 1)`. Si un ingrediente aparece dos veces se suma; los "a gusto" (cantidad 0) cuentan como cubiertos si hay algo de stock.
+- Los lotes vencidos no cuentan.
+- Orden: primero las que se pueden cocinar, luego las que usan más ingredientes por vencer, luego la cobertura y por último los me gusta.
+- Respeta los filtros de salud del perfil (dieta y alergias).
+- Configuración en la tabla `CONFIGURACIONES`: `Recomendados.UmbralCobertura` (50 %) y `Recomendados.DiasPorVencer` (3). Se cambian con `GET /Admin/configuracion` y `PUT /Admin/configuracion/{clave}`.
+
+### Cambios en la API (rama `claude/affectionate-goodall-lhx731` de chefencasa-back)
+- Endpoints de recomendaciones, configuración, lista de compras y edición de lotes (ver la tabla).
+- Cocinar y evaluar faltantes ya no usan lotes vencidos (hallazgo 3 de la sección 11).
+- La caducidad se guarda solo con la fecha, sin hora, para que los lotes del mismo día se unan (hallazgo 2).
+- `GET /ListaCompra/{usuarioId}` resuelve el hallazgo 5.
+- Migración `ConfiguracionRecomendados` y tests (motor, mapeos, servicios con EF InMemory).
+
+### Pendiente o a decidir
+- La pantalla de administración para cambiar el umbral no existe en el front: por ahora se cambia con Swagger.
+- `GET /Admin/configuracion` no exige rol de administrador porque la API aún no valida el JWT (ver sección 9).
+- Siguiente en la hoja de ruta: medir el desperdicio ("se botó") y ordenar Recomendados por reputación o comentarios.

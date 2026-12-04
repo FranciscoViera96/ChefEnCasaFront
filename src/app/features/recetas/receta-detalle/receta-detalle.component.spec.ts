@@ -5,6 +5,7 @@ import { AlertController, provideIonicAngular } from '@ionic/angular/standalone'
 import { of, throwError } from 'rxjs';
 
 import { RecetaDetalle } from '../../../core/models';
+import { ListaCompraService } from '../../../core/services/lista-compra/lista-compra.service';
 import { CocinaService } from '../../../core/services/cocina/cocina.service';
 import { RecetaService } from '../../../core/services/receta/receta.service';
 import { NotificacionService } from '../../../core/services/ui/notificacion.service';
@@ -34,7 +35,8 @@ const DETALLE: RecetaDetalle = {
 describe('RecetaDetalleComponent', () => {
   let obtenerPorId: ReturnType<typeof vi.fn>;
   let cocina: { preparar: ReturnType<typeof vi.fn>; evaluarFaltantes: ReturnType<typeof vi.fn> };
-  let notificacion: { error: ReturnType<typeof vi.fn> };
+  let notificacion: { error: ReturnType<typeof vi.fn>; conAccion: ReturnType<typeof vi.fn> };
+  let listaCompra: { agregarFaltantes: ReturnType<typeof vi.fn> };
   let alertas: { header?: string; buttons?: unknown[] }[];
 
   const crear = (id: string) => {
@@ -46,6 +48,7 @@ describe('RecetaDetalleComponent', () => {
         { provide: RecetaService, useValue: { obtenerPorId } },
         { provide: CocinaService, useValue: cocina },
         { provide: NotificacionService, useValue: notificacion },
+        { provide: ListaCompraService, useValue: listaCompra },
         {
           provide: AlertController,
           useValue: {
@@ -67,7 +70,8 @@ describe('RecetaDetalleComponent', () => {
     localStorage.clear();
     obtenerPorId = vi.fn();
     cocina = { preparar: vi.fn(), evaluarFaltantes: vi.fn(() => of({ puedeCocinar: true, faltantes: [] })) };
-    notificacion = { error: vi.fn() };
+    notificacion = { error: vi.fn(), conAccion: vi.fn() };
+    listaCompra = { agregarFaltantes: vi.fn(() => of({ message: 'ok' })) };
     alertas = [];
   });
 
@@ -132,6 +136,12 @@ describe('RecetaDetalleComponent', () => {
 
       expect(cocina.evaluarFaltantes).toHaveBeenCalledWith(7, 'u-1');
       expect(componente.idsFaltantes().has(3)).toBe(true);
+
+      componente.agregarFaltantesALista();
+      expect(listaCompra.agregarFaltantes).toHaveBeenCalledWith('u-1', [
+        { ingredienteId: 3, nombre: 'Huevo', cantidadFaltanteGramos: 100 }
+      ]);
+      expect(notificacion.conAccion).toHaveBeenCalled();
     });
 
     it('si la evaluación falla la receta se muestra igual', () => {

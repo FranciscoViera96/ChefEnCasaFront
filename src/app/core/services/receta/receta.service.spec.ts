@@ -45,4 +45,12 @@ describe('RecetaService', () => {
     expect(req.request.params.get('usuarioId')).toBe('u-1');
     req.flush({ data: [], totalRegistros: 0, paginaActual: 1, totalPaginas: 0 });
   });
+
+  it('pide las recomendadas del usuario', () => {
+    service.obtenerRecomendadas('u-1', 10).subscribe();
+    const req = httpMock.expectOne((r) => r.url === `${base}/recomendadas`);
+    expect(req.request.params.get('usuarioId')).toBe('u-1');
+    expect(req.request.params.get('limite')).toBe('10');
+    req.flush({ umbralCobertura: 50, diasPorVencer: 3, recetas: [] });
+  });
 });

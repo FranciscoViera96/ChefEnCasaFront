@@ -29,3 +29,11 @@ export interface ItemAlmacen {
   fechaCaducidad: string | null;
   estaVencido: boolean;
 }
+
+/** PUT /Almacen/{usuarioId}/{almacenId} (EditarLoteDTO). */
+export interface EditarLoteRequest {
+  cantidadEnGramosOMl: number;
+  esPerecedero: boolean;
+  /** `YYYY-MM-DD` o null si no es perecedero. */
+  fechaCaducidad: string | null;
+}

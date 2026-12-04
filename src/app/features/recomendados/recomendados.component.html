@@ -1,0 +1,128 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="success">
+    <ion-title class="font-black text-white text-2xl tracking-wide mt-2">Recomendados</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="abrirLista()" aria-label="Lista de compras">
+        <ion-icon [icon]="iconCarro" class="text-white text-2xl"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding" style="--background: #f3f4f6;">
+
+  <ion-refresher slot="fixed" (ionRefresh)="cargar($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  @if (cargando()) {
+  <div class="flex justify-center items-center h-full mt-20">
+    <ion-spinner name="crescent" color="success"></ion-spinner>
+  </div>
+  } @else if (mensajeError(); as mensaje) {
+  <div class="flex flex-col items-center justify-center mt-20 text-center">
+    <ion-icon [icon]="iconAlerta" class="text-red-500 text-5xl mb-2"></ion-icon>
+    <p class="text-gray-700 font-medium mb-4">{{ mensaje }}</p>
+    <ion-button color="success" (click)="cargar()">
+      <ion-icon [icon]="iconReintentar" slot="start"></ion-icon>
+      Reintentar
+    </ion-button>
+  </div>
+  } @else if (datos(); as datos) {
+
+  @if (datos.recetas.length === 0) {
+  <div class="flex flex-col items-center justify-center mt-16 text-center px-6" data-test="sin-recomendaciones">
+    <ion-icon [icon]="iconRecomendados" class="text-gray-400 text-6xl mb-3"></ion-icon>
+    <h2 class="text-xl font-black text-gray-800">Aún no hay recomendaciones</h2>
+    <p class="text-gray-500 mb-4">
+      Te mostramos las recetas que tu despensa cubre al menos en un {{ datos.umbralCobertura }}%.
+      Agrega más ingredientes para ver sugerencias.
+    </p>
+    <ion-button color="success" shape="round" (click)="abrirDespensa()">
+      <ion-icon [icon]="iconDespensa" slot="start"></ion-icon>
+      Ir a mi despensa
+    </ion-button>
+  </div>
+  } @else {
+
+  <p class="text-sm text-gray-600 mb-4">
+    Recetas según lo que tienes en tu despensa. Primero las que usan ingredientes que vencen pronto.
+  </p>
+
+  @if (listas().length > 0) {
+  <h2 class="text-lg font-black text-gray-900 mb-2 flex items-center">
+    <ion-icon [icon]="iconListo" class="text-green-600 mr-2"></ion-icon>
+    Puedes cocinarlas ya ({{ listas().length }})
+  </h2>
+  @for (receta of listas(); track receta.recetaId) {
+  <ng-container *ngTemplateOutlet="tarjeta; context: { $implicit: receta }"></ng-container>
+  }
+  }
+
+  @if (casiListas().length > 0) {
+  <div class="flex items-center justify-between mt-4 mb-2">
+    <h2 class="text-lg font-black text-gray-900">Te falta poco ({{ casiListas().length }})</h2>
+  </div>
+  <ion-button expand="block" fill="outline" color="success" class="mb-3"
+              [disabled]="agregando() !== null" (click)="agregarTodos()" data-test="agregar-todos">
+    @if (agregando() === 'todas') {
+    <ion-spinner name="dots" slot="start"></ion-spinner>
+    } @else {
+    <ion-icon [icon]="iconCarro" slot="start"></ion-icon>
+    }
+    Agregar los {{ faltantesDeTodas().length }} faltantes a mi lista
+  </ion-button>
+  @for (receta of casiListas(); track receta.recetaId) {
+  <ng-container *ngTemplateOutlet="tarjeta; context: { $implicit: receta }"></ng-container>
+  }
+  }
+  }
+  }
+
+  <ng-template #tarjeta let-receta>
+    <div class="bg-white border border-gray-200 rounded-2xl shadow-sm mb-3 overflow-hidden cursor-pointer"
+         (click)="abrirReceta(receta.recetaId)" data-test="receta-recomendada">
+      <div class="flex">
+        <img [src]="receta.imagenUrl || imagenPorDefecto" [alt]="receta.titulo" class="w-24 h-24 object-cover shrink-0" />
+        <div class="flex-1 p-3 min-w-0">
+          <h3 class="font-bold text-gray-900 leading-tight line-clamp-2">{{ receta.titulo }}</h3>
+          <div class="flex items-center gap-3 text-xs text-gray-500 mt-1">
+            <span class="flex items-center"><ion-icon [icon]="iconTiempo" class="mr-1"></ion-icon>{{ receta.tiempoMinutos }} min</span>
+            <span class="flex items-center"><ion-icon [icon]="iconCalorias" class="mr-1"></ion-icon>{{ receta.calorias }} kcal</span>
+          </div>
+          <div class="flex items-center gap-2 mt-2">
+            <ion-progress-bar [value]="receta.cobertura / 100" [color]="colorCobertura(receta.cobertura)" class="flex-1 rounded"></ion-progress-bar>
+            <span class="text-xs font-bold text-gray-700">{{ receta.cobertura }}%</span>
+          </div>
+          <p class="text-xs text-gray-500 mt-1">
+            Tienes {{ receta.ingredientesCompletos }} de {{ receta.ingredientesTotales }} ingredientes
+          </p>
+        </div>
+      </div>
+
+      @if (receta.ingredientesPorVencer.length > 0) {
+      <div class="px-3 pb-2 flex flex-wrap gap-1">
+        <ion-badge color="warning" class="flex items-center">
+          <ion-icon [icon]="iconVence" class="mr-1"></ion-icon>
+          Usa lo que vence: {{ receta.ingredientesPorVencer.join(', ') }}
+        </ion-badge>
+      </div>
+      }
+
+      @if (receta.faltantes.length > 0) {
+      <div class="px-3 pb-3 flex items-center justify-between gap-2">
+        <p class="text-sm text-amber-700 flex-1">{{ textoFaltantes(receta.faltantes) }}</p>
+        <ion-button size="small" fill="clear" color="success" [disabled]="agregando() !== null"
+                    (click)="agregarFaltantes(receta, $event)" data-test="agregar-faltantes">
+          @if (agregando() === receta.recetaId) {
+          <ion-spinner name="dots"></ion-spinner>
+          } @else {
+          <ion-icon [icon]="iconCarro" slot="start"></ion-icon>
+          A la lista
+          }
+        </ion-button>
+      </div>
+      }
+    </div>
+  </ng-template>
+</ion-content>

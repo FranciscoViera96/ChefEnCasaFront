@@ -24,4 +24,16 @@ export class NotificacionService {
   error(message: string): Promise<void> {
     return this.mostrar(message, 'danger', 2500);
   }
+
+  /** Toast con un botón de acción (p. ej. "Ver lista"). */
+  async conAccion(message: string, textoAccion: string, accion: () => void, color: ColorNotificacion = 'success'): Promise<void> {
+    const toast = await this.toastCtrl.create({
+      message,
+      color,
+      duration: 4000,
+      position: 'top',
+      buttons: [{ text: textoAccion, handler: accion }]
+    });
+    await toast.present();
+  }
 }

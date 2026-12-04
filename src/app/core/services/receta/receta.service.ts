@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import { RecetaDetalle, RecetaResumen, RespuestaPaginada } from '../../models';
+import { RecetaDetalle, RecetaResumen, Recomendaciones, RespuestaPaginada } from '../../models';
 
 /** Catálogo de recetas (RecetaController). */
 @Injectable({ providedIn: 'root' })
@@ -37,5 +37,11 @@ export class RecetaService {
   /** Detalle completo de una receta (ingredientes, instrucciones y nutrición). */
   obtenerPorId(id: number): Observable<RecetaDetalle> {
     return this.http.get<RecetaDetalle>(`${this.apiUrl}/${id}`);
+  }
+
+  /** Recetas según la despensa: las que se pueden cocinar y a las que les falta poco. */
+  obtenerRecomendadas(usuarioId: string, limite = 30): Observable<Recomendaciones> {
+    const params = new HttpParams().set('usuarioId', usuarioId).set('limite', limite);
+    return this.http.get<Recomendaciones>(`${this.apiUrl}/recomendadas`, { params });
   }
 }

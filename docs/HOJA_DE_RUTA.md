@@ -15,29 +15,25 @@ Estado: ✅ hecho · 🚧 en curso · ⏳ pendiente. "API" indica que hace falta
 - ✅ El listado de recetas envía el `usuarioId`: la API oculta las que no calzan con la dieta o las alergias. Un aviso indica qué filtros se aplican.
 - ✅ API: campos nuevos, cálculo en el servidor, expansión de alergias por palabra completa (sin el falso positivo leche/lechuga) y unidades en plural ([chefencasa-back#1](https://github.com/FranciscoViera96/chefencasa-back/pull/1)).
 
-## Etapa 6: Despensa+ y "Recomendados" (el diferenciador)
+## Etapa 6: Despensa+ y "Recomendados" (el diferenciador) ✅
 
 ### Recomendados: recetas según lo que tienes
-Es la funcionalidad estrella del proyecto original.
-- Compara la despensa con cada receta **considerando cantidades** y calcula un porcentaje de cobertura:
-  - *Tienes todo:* cobertura del 100 %.
-  - *Te falta poco:* cobertura ≥ X %, donde **X lo define el administrador**. Ejemplo: con tomate y huevo, "Tomate con huevo y cilantro" aparece porque solo falta el cilantro.
-- Un botón **"Agregar faltantes a la lista de compras"** genera la lista para las recetas a las que les falta poco.
-- **Prioriza lo que vence antes**, para reducir el desperdicio.
-- Más adelante, otros criterios de orden: reputación, me gusta, cantidad de comentarios.
-
-Trabajo en la API ⏳:
-- Endpoint `GET /Receta/recomendadas?usuarioId=` que devuelva, por receta, la cobertura (%), los faltantes con cantidad y si usa ingredientes por vencer. Debe respetar los filtros de salud.
-- Parámetro configurable del umbral (tabla de configuración o `appsettings`) y un endpoint de administración para cambiarlo.
-- `GET /ListaCompra/{usuarioId}`: hoy solo existe `POST /ListaCompra/agregar-faltantes`.
-
-Front ⏳: pestaña o sección "Recomendados" con grupos *Puedes cocinarlas* / *Te falta poco*, el detalle de faltantes y la pantalla de lista de compras.
+- ✅ La API compara la despensa con cada receta **considerando cantidades** y calcula la cobertura (%).
+  - *Puedes cocinarlas ya:* cobertura del 100 %.
+  - *Te falta poco:* cobertura ≥ X %, donde **X lo define el administrador** (50 % por defecto). Ejemplo: con tomate y huevo, "Tomate con huevo y cilantro" aparece porque solo falta el cilantro.
+- ✅ Prioriza las recetas que usan ingredientes por vencer. Respeta la dieta y las alergias del perfil.
+- ✅ Pestaña "Para ti", con un botón para agregar a la lista de compras lo que falta (por receta o todo junto).
+- ✅ Lista de compras: marcar comprado, quitar y "pasar a la despensa".
+- ✅ API: `GET /Receta/recomendadas`, configuración del umbral (`/Admin/configuracion`) y endpoints de la lista de compras.
+- ⏳ Pantalla de administración para cambiar el umbral (hoy se cambia con Swagger).
+- ⏳ Otros criterios de orden: reputación, me gusta, cantidad de comentarios.
 
 ### Gestión de la despensa
-- ⏳ Front: sección "Por vencer" al inicio, orden por caducidad y agrupar por categoría.
-- ⏳ API + front: editar cantidad o fecha, consumir a mano y eliminar.
+- ✅ Secciones *Vencidos* / *Por vencer* / *El resto*, ordenadas por caducidad.
+- ✅ Editar cantidad o fecha y eliminar (API + front).
+- ✅ API: cocinar y evaluar faltantes ya no usan lotes vencidos.
+- ⏳ Consumir a mano una parte de un lote (hoy se hace editando la cantidad).
 - ⏳ API + front: marcar como "se botó" para medir el desperdicio evitado, con un panel de "alimentos salvados este mes".
-- ⏳ API: no consumir lotes vencidos al cocinar, o avisar (ver análisis, sección 11).
 
 ## Etapa 7: Seguimiento nutricional
 - ⏳ Registrar comidas: automático al completar una receta (calorías por porción) o a mano.

@@ -50,7 +50,7 @@ cd C:\dev\chefencasa-back
 dotnet ef database update --project ChefEnCasa.Infraestructure --startup-project ChefEnCasa.Api
 ```
 
-Para verificar, la última fila debe ser `..._PerfilSaludDatosFisicos`:
+Para verificar, las dos últimas filas deben ser `..._PerfilSaludDatosFisicos` y `..._ConfiguracionRecomendados`:
 
 ```sql
 SELECT MigrationId FROM ChefEnCasa.dbo.__EFMigrationsHistory ORDER BY MigrationId;
