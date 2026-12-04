@@ -65,4 +65,5 @@ src/app/
 ## Documentación
 
 - [`docs/ANALISIS_INICIAL.md`](docs/ANALISIS_INICIAL.md): análisis inicial y estado de cada etapa.
+- [`docs/ENTORNO_LOCAL.md`](docs/ENTORNO_LOCAL.md): cómo levantar BD, API y app en Windows.
 - [`docs/HOJA_DE_RUTA.md`](docs/HOJA_DE_RUTA.md): lo que falta, por etapas (Recomendados, despensa, nutrición, app nativa).
