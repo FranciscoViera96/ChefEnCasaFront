@@ -26,14 +26,18 @@ import {
   personCircleOutline,
   refreshOutline,
   starOutline,
-  trophyOutline
+  trophyOutline,
+  bookOutline
 } from 'ionicons/icons';
 
-import { PerfilSalud, PerfilUsuario } from '../../../core/models';
+import { PerfilSalud, PerfilUsuario, ResumenDiario } from '../../../core/models';
 import { AuthService } from '../../../core/services/auth/auth.service';
+import { DiarioService } from '../../../core/services/diario/diario.service';
 import { SaludService } from '../../../core/services/salud/salud.service';
 import { UsuarioService } from '../../../core/services/usuario/usuario.service';
 import { AuthStore } from '../../../core/store/auth.store';
+import { resumirCalorias } from '../../../core/utils/diario';
+import { aFechaLocal } from '../../../core/utils/fechas';
 import { mensajeDeError } from '../../../core/utils/http-error';
 import { categoriaImc, resumirFiltrosSalud } from '../../../core/utils/nutricion';
 import { EditarPerfilComponent, ResultadoEditarPerfil } from '../editar-perfil/editar-perfil.component';
@@ -62,6 +66,7 @@ export class PerfilDetalleComponent implements ViewWillEnter {
   private readonly authService = inject(AuthService);
   private readonly usuarioService = inject(UsuarioService);
   private readonly saludService = inject(SaludService);
+  private readonly diarioService = inject(DiarioService);
   private readonly authStore = inject(AuthStore);
   private readonly modalCtrl = inject(ModalController);
   private readonly router = inject(Router);
@@ -85,6 +90,13 @@ export class PerfilDetalleComponent implements ViewWillEnter {
     return salud ? resumirFiltrosSalud(salud) : '';
   });
 
+  /** Resumen de hoy para la tarjeta "Mi diario" (null si no cargó). */
+  readonly hoy = signal<ResumenDiario | null>(null);
+  readonly caloriasHoy = computed(() => {
+    const r = this.hoy();
+    return r ? resumirCalorias(r.totalCalorias, r.metaCalorias, r.caloriasMantencion) : null;
+  });
+
   readonly progreso = computed(() => {
     const perfil = this.perfil();
     return perfil ? progresoNivel(perfil.puntosParaSiguienteNivel) : 0;
@@ -99,12 +111,32 @@ export class PerfilDetalleComponent implements ViewWillEnter {
   protected readonly iconSalir = logOutOutline;
   protected readonly iconReintentar = refreshOutline;
   protected readonly iconSalud = fitnessOutline;
+  protected readonly iconDiario = bookOutline;
   protected readonly iconIr = chevronForwardOutline;
 
   /** Ionic mantiene viva la pestaña: refrescamos cada vez que se muestra (los puntos cambian al cocinar). */
   ionViewWillEnter(): void {
     this.cargarPerfil();
     this.cargarSalud();
+    this.cargarHoy();
+  }
+
+  /** Secundario: si falla, la tarjeta muestra solo el acceso al diario. */
+  cargarHoy(): void {
+    const usuarioId = this.sesion()?.usuarioId;
+    if (!usuarioId) return;
+
+    this.diarioService.resumenDiario(usuarioId, aFechaLocal(new Date())).subscribe({
+      next: (resumen) => this.hoy.set(resumen),
+      error: (err: unknown) => {
+        console.warn('No se pudo cargar el resumen de hoy', err);
+        this.hoy.set(null);
+      }
+    });
+  }
+
+  abrirDiario(): void {
+    this.router.navigate(['/tabs/perfil/diario']);
   }
 
   /** El perfil de salud es secundario: si falla, la tarjeta simplemente no se muestra. */
@@ -127,6 +159,7 @@ export class PerfilDetalleComponent implements ViewWillEnter {
 
   refrescar(event: RefresherCustomEvent): void {
     this.cargarSalud();
+    this.cargarHoy();
     this.cargarPerfil(event);
   }
 

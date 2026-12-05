@@ -5,6 +5,7 @@ import { AlertController, provideIonicAngular } from '@ionic/angular/standalone'
 import { of, throwError } from 'rxjs';
 
 import { RecetaDetalle } from '../../../core/models';
+import { DiarioService } from '../../../core/services/diario/diario.service';
 import { ListaCompraService } from '../../../core/services/lista-compra/lista-compra.service';
 import { CocinaService } from '../../../core/services/cocina/cocina.service';
 import { RecetaService } from '../../../core/services/receta/receta.service';
@@ -37,6 +38,7 @@ describe('RecetaDetalleComponent', () => {
   let cocina: { preparar: ReturnType<typeof vi.fn>; evaluarFaltantes: ReturnType<typeof vi.fn> };
   let notificacion: { error: ReturnType<typeof vi.fn>; conAccion: ReturnType<typeof vi.fn> };
   let listaCompra: { agregarFaltantes: ReturnType<typeof vi.fn> };
+  let diario: { registrarConsumo: ReturnType<typeof vi.fn> };
   let alertas: { header?: string; buttons?: unknown[] }[];
 
   const crear = (id: string) => {
@@ -49,6 +51,7 @@ describe('RecetaDetalleComponent', () => {
         { provide: CocinaService, useValue: cocina },
         { provide: NotificacionService, useValue: notificacion },
         { provide: ListaCompraService, useValue: listaCompra },
+        { provide: DiarioService, useValue: diario },
         {
           provide: AlertController,
           useValue: {
@@ -72,6 +75,7 @@ describe('RecetaDetalleComponent', () => {
     cocina = { preparar: vi.fn(), evaluarFaltantes: vi.fn(() => of({ puedeCocinar: true, faltantes: [] })) };
     notificacion = { error: vi.fn(), conAccion: vi.fn() };
     listaCompra = { agregarFaltantes: vi.fn(() => of({ message: 'ok' })) };
+    diario = { registrarConsumo: vi.fn(() => of({ message: 'ok', consumoId: 1, calorias: 300 })) };
     alertas = [];
   });
 
@@ -136,6 +140,10 @@ describe('RecetaDetalleComponent', () => {
 
       expect(cocina.evaluarFaltantes).toHaveBeenCalledWith(7, 'u-1');
       expect(componente.idsFaltantes().has(3)).toBe(true);
+
+      componente.registrarEnDiario('Cena');
+      expect(diario.registrarConsumo).toHaveBeenCalledWith('u-1', expect.objectContaining({ tipoComida: 'Cena', recetaId: 7, porciones: 1 }));
+      expect(notificacion.conAccion).toHaveBeenCalledWith('Anotamos 300 kcal en tu cena.', 'Ver diario', expect.any(Function));
 
       componente.agregarFaltantesALista();
       expect(listaCompra.agregarFaltantes).toHaveBeenCalledWith('u-1', [

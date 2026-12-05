@@ -19,6 +19,7 @@ import {
 import {
   alertCircleOutline,
   arrowBackOutline,
+  bookOutline,
   cartOutline,
   checkmarkCircle,
   checkmarkCircleOutline,
@@ -32,12 +33,15 @@ import {
   timeOutline
 } from 'ionicons/icons';
 
-import { EvaluacionFaltantes, RecetaDetalle, ResultadoCocina } from '../../../core/models';
+import { EvaluacionFaltantes, RecetaDetalle, ResultadoCocina, TipoComida } from '../../../core/models';
 import { CocinaService } from '../../../core/services/cocina/cocina.service';
+import { DiarioService } from '../../../core/services/diario/diario.service';
 import { ListaCompraService } from '../../../core/services/lista-compra/lista-compra.service';
 import { RecetaService } from '../../../core/services/receta/receta.service';
 import { NotificacionService } from '../../../core/services/ui/notificacion.service';
 import { AuthStore } from '../../../core/store/auth.store';
+import { TIPOS_COMIDA, tipoComidaSugerido } from '../../../core/utils/diario';
+import { aFechaHoraLocal } from '../../../core/utils/fechas';
 import { mensajeDeError } from '../../../core/utils/http-error';
 import { IMAGEN_RECETA_POR_DEFECTO, dificultadReceta, etiquetaDieta } from '../receta.utils';
 import { parsearInstrucciones } from './parsear-instrucciones';
@@ -71,6 +75,11 @@ export class RecetaDetalleComponent implements OnInit {
   private readonly alertCtrl = inject(AlertController);
   private readonly notificacion = inject(NotificacionService);
   private readonly listaCompraService = inject(ListaCompraService);
+  private readonly diarioService = inject(DiarioService);
+
+  /** Mientras se anota la receta en el diario. */
+  readonly anotando = signal(false);
+  protected readonly iconDiario = bookOutline;
 
   /** Mientras se envían los faltantes a la lista de compras. */
   readonly agregandoFaltantes = signal(false);
@@ -235,6 +244,43 @@ export class RecetaDetalleComponent implements OnInit {
     });
   }
 
+  /** Pregunta en qué comida se comió y anota 1 porción (la API calcula calorías y macros). */
+  async anotarEnDiario(): Promise<void> {
+    const sugerido = tipoComidaSugerido();
+    const alerta = await this.alertCtrl.create({
+      header: 'Anotar en mi diario',
+      subHeader: '1 porción',
+      inputs: TIPOS_COMIDA.map((tipo) => ({ type: 'radio' as const, label: tipo, value: tipo, checked: tipo === sugerido })),
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        { text: 'Anotar', handler: (tipo: TipoComida) => this.registrarEnDiario(tipo) }
+      ]
+    });
+    await alerta.present();
+  }
+
+  registrarEnDiario(tipoComida: TipoComida): void {
+    const receta = this.receta();
+    const usuarioId = this.authStore.usuario()?.usuarioId;
+    if (!receta || !usuarioId || this.anotando()) return;
+
+    this.anotando.set(true);
+    this.diarioService
+      .registrarConsumo(usuarioId, { tipoComida, recetaId: receta.recetaId, porciones: 1, fechaLocal: aFechaHoraLocal(new Date()) })
+      .subscribe({
+        next: (r) => {
+          this.anotando.set(false);
+          void this.notificacion.conAccion(`Anotamos ${r.calorias} kcal en tu ${tipoComida.toLowerCase()}.`, 'Ver diario', () =>
+            this.router.navigate(['/tabs/perfil/diario'])
+          );
+        },
+        error: (err: unknown) => {
+          this.anotando.set(false);
+          void this.notificacion.error(mensajeDeError(err, 'No pudimos anotar la receta en tu diario.'));
+        }
+      });
+  }
+
   private sumarPuntos(resultado: ResultadoCocina): void {
     const puntos = this.authStore.usuario()?.puntos ?? 0;
     this.authStore.actualizarDatos({ puntos: puntos + resultado.puntosObtenidos });
@@ -250,7 +296,10 @@ export class RecetaDetalleComponent implements OnInit {
       subHeader: `+${resultado.puntosObtenidos} puntos`,
       message: [resultado.mensaje, consumo].filter(Boolean).join('\n\n'),
       cssClass: 'alerta-multilinea',
-      buttons: ['Genial']
+      buttons: [
+        { text: 'Listo', role: 'cancel' },
+        { text: 'Anotar en mi diario', handler: () => void this.anotarEnDiario() }
+      ]
     });
     await alert.present();
   }

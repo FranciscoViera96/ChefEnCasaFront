@@ -3,6 +3,7 @@ export * from './auth.models';
 export * from './cocina.models';
 export * from './ingrediente.models';
 export * from './paginacion.models';
+export * from './diario.models';
 export * from './receta.models';
 export * from './recomendaciones.models';
 export * from './salud.models';
