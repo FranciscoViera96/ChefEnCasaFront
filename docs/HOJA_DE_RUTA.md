@@ -40,20 +40,47 @@ Estado: ✅ hecho · 🚧 en curso · ⏳ pendiente. "API" indica que hace falta
   - Calorías del día frente a la meta y al máximo (mantención), y macros frente a sus objetivos.
   - Comidas agrupadas por tipo: desayuno, almuerzo, once, cena y snack.
   - Navegación por días, anotar a mano y quitar comidas.
-- ✅ Anotar una receta: botón "Anotar 1 porción en mi diario" en el detalle y opción al terminar de cocinar. La API calcula calorías y macros desde la receta.
+- ✅ Anotar una receta desde el detalle o al terminar de cocinar. La API calcula calorías y macros desde la receta.
 - ✅ **Mi progreso** (`/tabs/perfil/progreso`): calorías y peso de la semana, el mes o el año, con la meta y el máximo como referencia.
 - ✅ Registrar peso: actualiza el perfil y recalcula las metas.
 - ✅ API:
   - Diario, resúmenes por rango (día o mes) y peso.
   - Todo se agrupa por el **día local** del usuario: el cliente envía su fecha y hora local.
-- ⏳ Elegir porciones al anotar una receta (hoy es 1; la API ya acepta `porciones`).
-- ⏳ Buscar alimentos comunes (plátano, pan…) con calorías conocidas, para no escribirlas a mano.
+- ✅ Elegir porciones al anotar una receta (hecho en la etapa 8).
+- ⏳ Buscar alimentos comunes (plátano, pan…) con calorías conocidas: ver "Ideas premium" más abajo.
 
-## Etapa 8: App nativa
-- ⏳ Capacitor (Android e iOS).
-- ⏳ Sesión en almacenamiento seguro.
-- ⏳ **Notificaciones locales de vencimiento** ("Tu yogur vence mañana").
+## Etapa 8: App nativa y seguridad ✅
+- ✅ **"¿Cuántas porciones comiste?"** al terminar de cocinar:
+  - Se responde con un toque: 0, 1, 2, 3 … y "Todo" según las porciones de la receta, más el tipo de comida.
+  - **0** = la cocinó pero no la comió: no se anota nada.
+  - El botón "Anotar en mi diario" del detalle usa el mismo selector (sin el 0).
+- ✅ Capacitor 8 con proyecto **Android**. iOS queda documentado: necesita macOS con Xcode.
+- ✅ Sesión en almacenamiento seguro del teléfono (Keystore en Android, Keychain en iOS).
+- ✅ **Avisos locales de vencimiento** ("Tu yogur vence mañana" / "… vence hoy", 9:00):
+  - Se agrupan por día y se reprograman al entrar y al ver la despensa.
+  - Al tocar un aviso se abre la despensa.
+- ✅ API: **autenticación JWT real** (ver Transversal).
+- ⏳ Íconos y pantalla de inicio propios, y publicar en Google Play / App Store.
+
+## Etapa 9: Correcciones ⏳
+No estaba planificada antes: se agrega para revisar los detalles que el usuario tiene anotados.
+- ⏳ (lista por completar con las notas del usuario)
+
+## Ideas premium (futuro, sin implementar)
+**Registrar cualquier alimento, no solo recetas de la app.** Hoy se anota a mano con las calorías escritas por el usuario.
+Opciones a evaluar, de menor a mayor complejidad:
+
+| Opción | Cómo funcionaría | A considerar |
+|---|---|---|
+| Búsqueda por palabra | "plátano" → lista con calorías por porción típica ("1 plátano mediano, 105 kcal") | Necesita una base de alimentos genéricos en español. Candidatas a investigar: una tabla propia con los más comunes, USDA FoodData Central (gratuita, en inglés) y la tabla chilena de composición de alimentos. |
+| Código de barras | Escanear con la cámara y traer los datos del envase | Open Food Facts es gratuita y abierta, pero su cobertura en Chile es parcial. Requiere un plugin de escáner. |
+| Foto de la etiqueta | Leer la tabla nutricional con OCR | Funciona con productos sin código o que no estén en la base. Hay que validar porciones y unidades. |
+| Foto del plato | Estimar el alimento y la cantidad con IA | La más cómoda y la menos precisa; costo por uso. |
+
+- **Alimentos sin etiqueta** (fruta, pan de panadería, comida casera): se cubren con la búsqueda por palabra y porciones típicas.
+- Útil en cualquier opción: recientes y favoritos para repetir con un toque.
+- El modelo ya tiene `Suscripcion.EstadoPremium` para habilitarlo solo a usuarios premium.
 
 ## Transversal
-- ⏳ API: autenticación JWT real. Hoy el `usuarioId` lo envía el cliente y ningún endpoint valida el token (ver análisis, secciones 9 y 10).
+- ✅ API: autenticación JWT real. Cada petición valida el token y un usuario solo accede a sus propios datos (ver análisis, sección 15).
 - ⏳ Comunidad: comentarios, valoraciones y recetas destacadas (`/Receta/top`).

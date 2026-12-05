@@ -169,10 +169,10 @@ Observaciones sobre el contrato:
 - El login es solo por correo (`LoginRequestDTO.Email`): la etiqueta "Usuario o correo" era engañosa.
 
 ### Hallazgos en el backend (para el equipo de la API)
-1. **No hay autenticación JWT configurada.** `Program.cs` llama a `UseAuthentication()`, pero no hay `AddAuthentication().AddJwtBearer(...)`. Consecuencias:
+1. ✅ *Resuelto en la etapa 8 (sección 15).* **No hay autenticación JWT configurada.** `Program.cs` llama a `UseAuthentication()`, pero no hay `AddAuthentication().AddJwtBearer(...)`. Consecuencias:
    - Ningún endpoint valida el token: todos son públicos.
    - `POST /usuario/logout` tiene `[Authorize]` sin esquema configurado, así que probablemente responde 500 y el token nunca se revoca. El front limpia la sesión igual.
-2. **El cliente dice quién es** (`usuarioId` en la URL o el cuerpo) en Almacén, Cocina, Historial, Perfil y Comentarios. Con el punto 1, cualquiera puede leer o modificar los datos de otro usuario. Recomendación: activar JWT, poner `[Authorize]` en los controllers y obtener el usuario de `User.FindFirst(ClaimTypes.NameIdentifier)`.
+2. ✅ *Resuelto en la etapa 8 (sección 15).* **El cliente dice quién es** (`usuarioId` en la URL o el cuerpo) en Almacén, Cocina, Historial, Perfil y Comentarios. Con el punto 1, cualquiera puede leer o modificar los datos de otro usuario. Recomendación: activar JWT, poner `[Authorize]` en los controllers y obtener el usuario de `User.FindFirst(ClaimTypes.NameIdentifier)`.
 3. Los errores vienen con distintas claves (`message`, `mensaje`, `error`) y a veces incluyen `detalle` con el mensaje interno de la excepción. Conviene unificar en un solo formato (`ProblemDetails`) y no exponer detalles internos en producción.
 4. `CORS AllowAll` y `AdminController` (`robar-recetas`, `reajustar-medidas`) quedan abiertos sin autenticación.
 
@@ -338,7 +338,7 @@ Ver [`HOJA_DE_RUTA.md`](HOJA_DE_RUTA.md).
 
 ### Pendiente o a decidir
 - La pantalla de administración para cambiar el umbral no existe en el front: por ahora se cambia con Swagger.
-- `GET /Admin/configuracion` no exige rol de administrador porque la API aún no valida el JWT (ver sección 9).
+- ✅ *Resuelto en la etapa 8:* `/Admin` exige el rol Admin (sección 15).
 - Siguiente en la hoja de ruta: medir el desperdicio ("se botó") y ordenar Recomendados por reputación o comentarios.
 
 ## 14. Etapa 7: seguimiento nutricional
@@ -385,5 +385,58 @@ Ver [`HOJA_DE_RUTA.md`](HOJA_DE_RUTA.md).
 
 ### Pendiente o a decidir
 - Los consumos guardados antes de esta etapa tienen la hora en UTC: algunos pueden aparecer en el día siguiente.
-- Al anotar una receta se registra 1 porción. Elegir la cantidad requiere un selector.
+- ✅ *Resuelto en la etapa 8:* al anotar una receta se eligen las porciones con un selector.
+
+## 15. Etapa 8: app nativa, porciones y JWT real
+
+### Porciones al terminar de cocinar
+- Tras confirmar la receta, el resumen (puntos y lo descontado de la despensa) da paso a **"¿Cuántas porciones comiste?"**.
+- Opciones con un toque, calculadas por `opcionesPorciones()` (`core/utils/diario.ts`):
+  - Receta de 4 → `0`, `1`, `2`, `3`, `Todo (4)`. De 1 → `0`, `Todo (1)`.
+  - Recetas grandes muestran hasta 5 números y "Todo" (máximo 20, el tope de la API).
+  - Sin porciones conocidas → `0`, `1`, `2`, `3`.
+- **0** cierra sin anotar (cocinó pero no comió). Desde el botón "Anotar en mi diario" del detalle no se ofrece el 0.
+- Cada botón muestra las calorías aproximadas y tiene una etiqueta para lectores de pantalla.
+- Modal `PorcionesConsumidasComponent` (hoja deslizable). Envía `porciones` a `POST /PerfilSalud/{id}/consumo`.
+
+### App nativa (Capacitor 8)
+- `capacitor.config.ts`: `appId` `cl.chefencasa.app`, `webDir` `www`, proyecto `android/` en el repo.
+- **iOS** no se generó: `npx cap add ios` necesita macOS con Xcode (ver `ENTORNO_LOCAL.md`).
+- Capacitor 8 y no 9: la CLI 9 exige Node 24 y el proyecto usa Node 22 LTS.
+- Configuración `movil` (`environment.movil.ts`): API en `http://10.0.2.2:5080/api` (el PC visto desde el emulador).
+  El http solo se habilita con `npm run movil:dev` (`CHEF_MOVIL_DEV=1` → `cleartext` y `allowMixedContent`); `npm run movil:build` lo deja apagado.
+- **Sesión segura** (`AlmacenamientoSesion`): Keystore/Keychain con `capacitor-secure-storage-plugin` en nativo, `localStorage` en web.
+  - En nativo la lectura es asíncrona: `AuthStore.inicializar()` corre en `provideAppInitializer`, antes de que los guards decidan.
+  - Una sesión antigua en `localStorage` se migra al almacenamiento seguro y se borra.
+- **Avisos de vencimiento** (`RecordatoriosService`, `@capacitor/local-notifications`):
+  - Reglas puras en `planificarRecordatorios()` (`core/utils/recordatorios.ts`): víspera y mismo día a las 9:00; un aviso por día aunque venzan varios productos; nada en el pasado; horizonte de 30 días y máximo 60 avisos (iOS admite 64 pendientes).
+  - Ids estables por día (`AAAAMMDD·10 + 1|2`): reprogramar no duplica avisos.
+  - Se reprograman al entrar a las pestañas y al cargar la despensa; se cancelan al cerrar sesión. Tocar un aviso abre la despensa.
+  - Se pide permiso la primera vez; si el usuario lo niega, no se insiste.
+  - En el navegador el servicio no hace nada.
+
+### JWT real en la API (rama `claude/affectionate-goodall-lhx731` de chefencasa-back)
+- `AddJwtBearer` con la misma clave del login (`JwtSettings:Secret`, mínimo 32 caracteres). El token dura 30 días e incluye id, email, rol y `jti`.
+- **Todo exige sesión** (política por defecto). Son públicos solo `login`, `create`, `verificar`, `reenviar-codigo`, `forgot-password` y `reset-password`.
+- **Logout real:** cada petición comprueba que el token siga registrado en `ACCESOS_USUARIOS`, sin revocar ni vencer. El logout lo borra y el token deja de servir.
+- **Propietario** (`PropietarioFilter` + `Seguridad` en Domain):
+  - Todo `usuarioId` de la ruta, la query o el cuerpo (también en listas) debe ser el del token. Si no, 403.
+  - Los administradores pueden operar sobre cualquier usuario.
+- **Rol** `Usuario` o `Admin` (migración `RolUsuario`, columna `USUARIOS.Rol`, por defecto `Usuario`). `/api/Admin/*` exige Admin.
+- **CORS** por configuración (`Cors:OrigenesPermitidos`). Por defecto: `http://localhost:4200`, `http://localhost:8100`, `https://localhost`, `http://localhost` y `capacitor://localhost`.
+- Swagger con botón **Authorize** (pegar el token sin "Bearer").
+- Pruebas: reglas y filtro (unitarias) y la API completa en memoria con `WebApplicationFactory` (401, 403, logout, admin, CORS, Swagger).
+- El front ya enviaba `Authorization: Bearer` y, ante un 401, cierra la sesión y vuelve al login.
+
+### Hallazgo corregido durante la prueba en el navegador
+- `inject()` dentro de `provideAppInitializer` solo funciona **antes del primer `await`**. Después falla con NG0203 y la app no arranca.
+- Se corrigió obteniendo los servicios al inicio. `app.config.spec.ts` ejecuta los inicializadores reales para detectarlo.
+- Similar: el objeto de un plugin de Capacitor es un proxy que responde a cualquier propiedad (`ngOnDestroy`, `then`). Por eso se envuelve en un objeto normal antes de entregarlo por inyección de dependencias.
+
+### Pendiente o a decidir
+- No se compiló el APK en este entorno (no hay Android SDK). Hay que probarlo en Android Studio.
+- Faltan íconos y pantalla de inicio propios (`npx @capacitor/assets generate`).
+- Android 12+ puede atrasar unos minutos los avisos si el usuario no permite alarmas exactas. Para avisos de vencimiento es aceptable.
+- Rotar `JwtSettings:Secret` y las claves de Spoonacular y DeepL, y moverlas a *user-secrets* o variables de entorno: hoy están en `appsettings.json` dentro del repo.
+- Producción: la API debe ir por https con un dominio propio, y su URL va en `environment.prod.ts`.
 
