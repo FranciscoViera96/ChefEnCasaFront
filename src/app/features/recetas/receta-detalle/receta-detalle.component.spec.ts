@@ -1,17 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { AlertController, provideIonicAngular } from '@ionic/angular/standalone';
+import { AlertController, ModalController, provideIonicAngular } from '@ionic/angular/standalone';
 import { of, throwError } from 'rxjs';
 
 import { RecetaDetalle } from '../../../core/models';
-import { DiarioService } from '../../../core/services/diario/diario.service';
 import { ListaCompraService } from '../../../core/services/lista-compra/lista-compra.service';
 import { CocinaService } from '../../../core/services/cocina/cocina.service';
 import { RecetaService } from '../../../core/services/receta/receta.service';
 import { NotificacionService } from '../../../core/services/ui/notificacion.service';
 import { AuthStore } from '../../../core/store/auth.store';
 import { SESION_PRUEBA } from '../../../core/testing';
+import { PorcionesConsumidasComponent } from './porciones-consumidas/porciones-consumidas.component';
 import { RecetaDetalleComponent } from './receta-detalle.component';
 
 const DETALLE: RecetaDetalle = {
@@ -38,7 +38,8 @@ describe('RecetaDetalleComponent', () => {
   let cocina: { preparar: ReturnType<typeof vi.fn>; evaluarFaltantes: ReturnType<typeof vi.fn> };
   let notificacion: { error: ReturnType<typeof vi.fn>; conAccion: ReturnType<typeof vi.fn> };
   let listaCompra: { agregarFaltantes: ReturnType<typeof vi.fn> };
-  let diario: { registrarConsumo: ReturnType<typeof vi.fn> };
+  let modales: { component: unknown; componentProps: Record<string, unknown> }[];
+  let resultadoModal: unknown;
   let alertas: { header?: string; buttons?: unknown[] }[];
 
   const crear = (id: string) => {
@@ -51,13 +52,21 @@ describe('RecetaDetalleComponent', () => {
         { provide: CocinaService, useValue: cocina },
         { provide: NotificacionService, useValue: notificacion },
         { provide: ListaCompraService, useValue: listaCompra },
-        { provide: DiarioService, useValue: diario },
+        {
+          provide: ModalController,
+          useValue: {
+            create: vi.fn(async (opciones: { component: unknown; componentProps: Record<string, unknown> }) => {
+              modales.push(opciones);
+              return { present: vi.fn(), onDidDismiss: vi.fn(async () => ({ data: resultadoModal })) };
+            })
+          }
+        },
         {
           provide: AlertController,
           useValue: {
             create: vi.fn(async (opciones: { header?: string; buttons?: unknown[] }) => {
               alertas.push(opciones);
-              return { present: vi.fn() };
+              return { present: vi.fn(), onDidDismiss: vi.fn(async () => ({})) };
             })
           }
         },
@@ -75,7 +84,8 @@ describe('RecetaDetalleComponent', () => {
     cocina = { preparar: vi.fn(), evaluarFaltantes: vi.fn(() => of({ puedeCocinar: true, faltantes: [] })) };
     notificacion = { error: vi.fn(), conAccion: vi.fn() };
     listaCompra = { agregarFaltantes: vi.fn(() => of({ message: 'ok' })) };
-    diario = { registrarConsumo: vi.fn(() => of({ message: 'ok', consumoId: 1, calorias: 300 })) };
+    modales = [];
+    resultadoModal = undefined;
     alertas = [];
   });
 
@@ -141,10 +151,6 @@ describe('RecetaDetalleComponent', () => {
       expect(cocina.evaluarFaltantes).toHaveBeenCalledWith(7, 'u-1');
       expect(componente.idsFaltantes().has(3)).toBe(true);
 
-      componente.registrarEnDiario('Cena');
-      expect(diario.registrarConsumo).toHaveBeenCalledWith('u-1', expect.objectContaining({ tipoComida: 'Cena', recetaId: 7, porciones: 1 }));
-      expect(notificacion.conAccion).toHaveBeenCalledWith('Anotamos 300 kcal en tu cena.', 'Ver diario', expect.any(Function));
-
       componente.agregarFaltantesALista();
       expect(listaCompra.agregarFaltantes).toHaveBeenCalledWith('u-1', [
         { ingredienteId: 3, nombre: 'Huevo', cantidadFaltanteGramos: 100 }
@@ -184,6 +190,42 @@ describe('RecetaDetalleComponent', () => {
       expect(componente.puedeCompletar()).toBe(false);
       expect(TestBed.inject(AuthStore).usuario()?.puntos).toBe(20);
       expect(cocina.evaluarFaltantes).toHaveBeenCalledTimes(2); // se reevalúa la despensa
+    });
+
+    it('después de cocinar pregunta cuántas porciones se comieron, con la opción 0', async () => {
+      obtenerPorId.mockReturnValue(of(DETALLE));
+      cocina.preparar.mockReturnValue(of({ mensaje: 'ok', puntosObtenidos: 10, resumenInventario: [] }));
+      const componente = crear('7');
+      marcarTodo(componente);
+
+      await componente.completarReceta();
+      confirmar();
+      await vi.waitFor(() => expect(modales).toHaveLength(1));
+
+      expect(alertas.at(-1)?.header).toBe('¡Receta completada! 🎉');
+      expect(modales[0].component).toBe(PorcionesConsumidasComponent);
+      expect(modales[0].componentProps).toEqual({ receta: expect.objectContaining({ recetaId: 7 }), despuesDeCocinar: true });
+    });
+
+    it('al anotar desde la receta abre el selector sin el 0 y avisa lo anotado', async () => {
+      obtenerPorId.mockReturnValue(of(DETALLE));
+      resultadoModal = { registrado: true, porciones: 2, calorias: 600, tipoComida: 'Cena' };
+      const componente = crear('7');
+
+      await componente.anotarEnDiario();
+
+      expect(modales[0].componentProps['despuesDeCocinar']).toBe(false);
+      expect(notificacion.conAccion).toHaveBeenCalledWith('Anotamos 2 porciones (600 kcal) en tu cena.', 'Ver diario', expect.any(Function));
+      expect(componente.anotando()).toBe(false);
+    });
+
+    it('si elige 0 o cierra el selector no avisa nada', async () => {
+      obtenerPorId.mockReturnValue(of(DETALLE));
+      resultadoModal = { registrado: false, porciones: 0 };
+      const componente = crear('7');
+
+      await componente.anotarEnDiario(true);
+      expect(notificacion.conAccion).not.toHaveBeenCalled();
     });
 
     it('avisa en la confirmación cuando faltan ingredientes', async () => {

@@ -4,6 +4,7 @@ import {
   etiquetaPunto,
   fechaLocalParaComida,
   nombreConsumo,
+  opcionesPorciones,
   promedioConRegistros,
   rangoHistorial,
   resumirCalorias,
@@ -75,5 +76,34 @@ describe('diario', () => {
     const ahora = new Date(2026, 11, 5, 14, 7, 3);
     expect(fechaLocalParaComida('2026-12-05', 'Cena', ahora)).toBe('2026-12-05T14:07:03');
     expect(fechaLocalParaComida('2026-12-03', 'Once', ahora)).toBe('2026-12-03T17:30:00');
+  });
+
+  describe('opcionesPorciones', () => {
+    const etiquetas = (o: { etiqueta: string }[]) => o.map((x) => x.etiqueta);
+
+    it('receta de 4: 0, 1, 2, 3 y Todo', () => {
+      const opciones = opcionesPorciones(4);
+      expect(etiquetas(opciones)).toEqual(['0', '1', '2', '3', 'Todo (4)']);
+      expect(opciones.at(-1)?.porciones).toBe(4);
+    });
+
+    it('receta de 1: 0 y Todo', () => {
+      expect(etiquetas(opcionesPorciones(1))).toEqual(['0', 'Todo (1)']);
+    });
+
+    it('recetas grandes no muestran un botón por porción', () => {
+      expect(etiquetas(opcionesPorciones(12))).toEqual(['0', '1', '2', '3', '4', '5', 'Todo (12)']);
+      expect(opcionesPorciones(40).at(-1)?.porciones).toBe(20);
+    });
+
+    it('sin porciones conocidas ofrece 0 a 3 sin Todo', () => {
+      for (const valor of [0, null, undefined, Number.NaN, -2]) {
+        expect(etiquetas(opcionesPorciones(valor))).toEqual(['0', '1', '2', '3']);
+      }
+    });
+
+    it('puede omitir el 0 (al anotar sin haber cocinado)', () => {
+      expect(etiquetas(opcionesPorciones(4, false))).toEqual(['1', '2', '3', 'Todo (4)']);
+    });
   });
 });

@@ -33,6 +33,7 @@ import {
 
 import { EditarLoteRequest, ItemAlmacen } from '../../../core/models';
 import { AlmacenService } from '../../../core/services/almacen/almacen.service';
+import { RecordatoriosService } from '../../../core/services/plataforma/recordatorios.service';
 import { NotificacionService } from '../../../core/services/ui/notificacion.service';
 import { AuthStore } from '../../../core/store/auth.store';
 import { diasRestantes } from '../../../core/utils/caducidad';
@@ -69,6 +70,7 @@ export class InventarioListComponent implements ViewWillEnter {
   private readonly alertCtrl = inject(AlertController);
   private readonly notificacion = inject(NotificacionService);
   private readonly router = inject(Router);
+  private readonly recordatorios = inject(RecordatoriosService);
 
   readonly items = signal<ItemAlmacen[]>([]);
   readonly cargando = signal(true);
@@ -107,6 +109,8 @@ export class InventarioListComponent implements ViewWillEnter {
       next: (data) => {
         this.items.set(data ?? []);
         this.cargando.set(false);
+        // Cada vez que se ve la despensa los avisos de vencimiento quedan al día.
+        void this.recordatorios.programar(data ?? []);
         event?.target.complete();
       },
       error: (err: unknown) => {

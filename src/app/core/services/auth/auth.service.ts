@@ -11,12 +11,14 @@ import {
   VerificarCuentaRequest
 } from '../../models';
 import { AuthStore } from '../../store/auth.store';
+import { RecordatoriosService } from '../plataforma/recordatorios.service';
 
 /** Autenticación y ciclo de vida de la cuenta (UsuarioController). */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly authStore = inject(AuthStore);
+  private readonly recordatorios = inject(RecordatoriosService);
   private readonly apiUrl = `${environment.apiUrl}/usuario`;
 
   /** Inicia sesión y guarda la sesión en el store. 403 = cuenta sin verificar. */
@@ -28,13 +30,16 @@ export class AuthService {
 
   /**
    * Revoca el token en el backend y limpia la sesión local.
-   * La limpieza local ocurre siempre, aunque el backend falle.
+   * La limpieza local (sesión y avisos de vencimiento) ocurre siempre, aunque el backend falle.
    */
   logout(): Observable<void> {
     return this.http.post<unknown>(`${this.apiUrl}/logout`, {}).pipe(
       map(() => undefined),
       catchError(() => of(undefined)),
-      finalize(() => this.authStore.limpiarSesion())
+      finalize(() => {
+        this.authStore.limpiarSesion();
+        void this.recordatorios.cancelarTodos();
+      })
     );
   }
 
