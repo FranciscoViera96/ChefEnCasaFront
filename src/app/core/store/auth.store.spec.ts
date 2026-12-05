@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { UsuarioSesion } from '../models';
+import { AlmacenamientoSesion } from '../services/plataforma/almacenamiento-sesion';
 import { AuthStore } from './auth.store';
 
 const SESION: UsuarioSesion = { token: 'tok', usuarioId: 'u-1', nombre: 'Ana', email: 'ana@test.cl', puntos: 5 };
@@ -52,5 +53,61 @@ describe('AuthStore', () => {
     const store = crear();
     store.actualizarDatos({ nombre: 'X' });
     expect(store.usuario()).toBeNull();
+  });
+});
+
+describe('AuthStore en la app nativa', () => {
+  let guardado: Record<string, string>;
+  let almacenamiento: Partial<AlmacenamientoSesion>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    guardado = {};
+    almacenamiento = {
+      esNativo: true,
+      leerSincrono: () => null,
+      leer: vi.fn(async (k: string) => guardado[k] ?? null),
+      guardar: vi.fn(async (k: string, v: string) => void (guardado[k] = v)),
+      eliminar: vi.fn(async (k: string) => void delete guardado[k])
+    };
+    TestBed.configureTestingModule({ providers: [{ provide: AlmacenamientoSesion, useValue: almacenamiento }] });
+  });
+
+  it('no lee localStorage: la sesión llega del almacenamiento seguro al inicializar', async () => {
+    guardado['chef_sesion'] = JSON.stringify(SESION);
+    const store = TestBed.inject(AuthStore);
+    expect(store.estaLogueado()).toBe(false);
+
+    await store.inicializar();
+    expect(store.token()).toBe('tok');
+  });
+
+  it('migra una sesión antigua de localStorage al almacenamiento seguro y la borra de localStorage', async () => {
+    localStorage.setItem('chef_sesion', JSON.stringify(SESION));
+    const store = TestBed.inject(AuthStore);
+
+    await store.inicializar();
+    expect(store.usuario()).toEqual(SESION);
+    expect(JSON.parse(guardado['chef_sesion'])).toEqual(SESION);
+    expect(localStorage.getItem('chef_sesion')).toBeNull();
+  });
+
+  it('descarta una sesión segura corrupta', async () => {
+    guardado['chef_sesion'] = '{mal';
+    const store = TestBed.inject(AuthStore);
+    await store.inicializar();
+    expect(store.estaLogueado()).toBe(false);
+    expect(guardado['chef_sesion']).toBeUndefined();
+  });
+
+  it('guarda y limpia en el almacenamiento seguro, no en localStorage', () => {
+    const store = TestBed.inject(AuthStore);
+    store.setUsuario(SESION);
+    expect(almacenamiento.guardar).toHaveBeenCalledWith('chef_sesion', JSON.stringify(SESION));
+    expect(localStorage.getItem('chef_sesion')).toBeNull();
+
+    store.limpiarSesion();
+    expect(almacenamiento.eliminar).toHaveBeenCalledWith('chef_sesion');
+    expect(store.estaLogueado()).toBe(false);
   });
 });
