@@ -122,3 +122,32 @@ export function promedioConRegistros(puntos: { promedioDiario: number; diasRegis
   const total = puntos.reduce((s, p) => s + p.promedioDiario * p.diasRegistrados, 0);
   return Math.round(total / dias);
 }
+
+/** Una opción del selector "¿Cuántas porciones comiste?". */
+export interface OpcionPorciones {
+  porciones: number;
+  etiqueta: string;
+}
+
+/** Máximo de botones numéricos antes de "Todo" (recetas de 12 porciones no muestran 12 botones). */
+const MAX_BOTONES_PORCIONES = 5;
+/** Lo mismo que acepta la API por registro. */
+export const MAX_PORCIONES_REGISTRO = 20;
+
+/**
+ * Opciones para registrar cuánto se comió de una receta de `porcionesReceta` porciones:
+ * 0 (cociné pero no comí), 1 … n−1 y "Todo". Ej.: 4 → 0, 1, 2, 3, Todo.
+ * Si la receta no indica porciones, ofrece 0, 1, 2 y 3 sin "Todo".
+ */
+export function opcionesPorciones(porcionesReceta: number | null | undefined, incluirCero = true): OpcionPorciones[] {
+  const cero: OpcionPorciones[] = incluirCero ? [{ porciones: 0, etiqueta: '0' }] : [];
+  const numero = (n: number): OpcionPorciones => ({ porciones: n, etiqueta: String(n) });
+
+  const total = Math.min(Math.round(Number(porcionesReceta)), MAX_PORCIONES_REGISTRO);
+  if (!Number.isFinite(total) || total < 1) {
+    return [...cero, numero(1), numero(2), numero(3)];
+  }
+
+  const parciales = Array.from({ length: Math.min(total - 1, MAX_BOTONES_PORCIONES) }, (_, i) => numero(i + 1));
+  return [...cero, ...parciales, { porciones: total, etiqueta: `Todo (${total})` }];
+}
