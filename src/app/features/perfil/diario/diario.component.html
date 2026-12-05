@@ -1,0 +1,139 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="success">
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/perfil" text="" class="text-white"></ion-back-button>
+    </ion-buttons>
+    <ion-title class="font-black text-white text-xl">Mi diario</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="abrirProgreso()" aria-label="Ver progreso">
+        <ion-icon [icon]="iconProgreso" class="text-white text-2xl"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <ion-toolbar color="success">
+    <div class="flex items-center justify-between px-2 pb-1 text-white">
+      <ion-button fill="clear" class="text-white" (click)="cambiarDia(-1)" aria-label="Día anterior">
+        <ion-icon [icon]="iconAnterior" slot="icon-only" class="text-white"></ion-icon>
+      </ion-button>
+      <span class="font-bold" data-test="titulo-dia">{{ tituloDia() }}</span>
+      <ion-button fill="clear" class="text-white" (click)="cambiarDia(1)" [disabled]="esHoy()" aria-label="Día siguiente">
+        <ion-icon [icon]="iconSiguiente" slot="icon-only" class="text-white"></ion-icon>
+      </ion-button>
+    </div>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding" style="--background: #f3f4f6;">
+  <ion-refresher slot="fixed" (ionRefresh)="cargar($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  @if (cargando()) {
+  <div class="flex justify-center mt-20"><ion-spinner name="crescent" color="success"></ion-spinner></div>
+  } @else if (mensajeError(); as mensaje) {
+  <div class="flex flex-col items-center justify-center mt-20 text-center">
+    <ion-icon [icon]="iconAlerta" class="text-red-500 text-5xl mb-2"></ion-icon>
+    <p class="text-gray-700 font-medium mb-4">{{ mensaje }}</p>
+    <ion-button color="success" (click)="cargar()">
+      <ion-icon [icon]="iconReintentar" slot="start"></ion-icon>
+      Reintentar
+    </ion-button>
+  </div>
+  } @else if (resumen(); as r) {
+
+  @if (!r.tienePerfil) {
+  <button type="button" class="w-full text-left text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-3"
+          (click)="abrirSalud()" data-test="sin-perfil">
+    Usamos una meta de {{ r.metaCalorias }} kcal por defecto. <b class="underline">Completa tu perfil de salud</b> para calcular la tuya.
+  </button>
+  }
+
+  <!-- Calorías -->
+  @if (calorias(); as c) {
+  <section class="bg-white rounded-2xl shadow-sm p-4 mb-3" data-test="tarjeta-calorias">
+    <div class="flex items-baseline justify-between">
+      <p class="text-sm font-bold text-gray-500">Calorías</p>
+      <p class="text-xs text-gray-500">Meta {{ r.metaCalorias }} · Máximo {{ r.caloriasMantencion }}</p>
+    </div>
+    <p class="mt-1">
+      <span class="text-4xl font-black text-gray-900" data-test="total-calorias">{{ r.totalCalorias }}</span>
+      <span class="text-gray-500 font-semibold"> / {{ r.metaCalorias }} kcal</span>
+    </p>
+
+    <!-- Barra: el final es el máximo (o lo consumido si lo supera); la línea marca la meta. -->
+    <div class="relative h-3 rounded-full bg-gray-100 mt-3 overflow-hidden" role="img"
+         [attr.aria-label]="r.totalCalorias + ' de ' + r.metaCalorias + ' kcal'">
+      <div class="h-full rounded-full transition-all"
+           [class.bg-green-500]="c.estado === 'bajo-meta' || c.estado === 'sin-registros'"
+           [class.bg-amber-400]="c.estado === 'sobre-meta'"
+           [class.bg-red-500]="c.estado === 'sobre-maximo'"
+           [style.width.%]="c.relleno"></div>
+      <div class="absolute top-0 h-full w-0.5 bg-gray-800" [style.left.%]="c.marcaMeta"></div>
+    </div>
+    <p class="text-sm mt-2 font-semibold" data-test="estado-calorias"
+       [class.text-green-700]="c.estado === 'bajo-meta' || c.estado === 'sin-registros'"
+       [class.text-amber-700]="c.estado === 'sobre-meta'"
+       [class.text-red-700]="c.estado === 'sobre-maximo'">
+      {{ c.texto }}
+    </p>
+  </section>
+  }
+
+  <!-- Macros -->
+  <section class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+    <div class="grid grid-cols-3 gap-3">
+      @for (m of macros(); track m.nombre) {
+      <div>
+        <p class="text-xs text-gray-500">{{ m.nombre }}</p>
+        <p class="font-black text-gray-900">{{ m.total }}<span class="text-xs font-semibold text-gray-500">{{ m.objetivo > 0 ? ' / ' + m.objetivo : '' }} g</span></p>
+        <div class="h-1.5 rounded-full bg-gray-100 mt-1 overflow-hidden">
+          <div class="h-full bg-green-500 rounded-full" [style.width.%]="m.porcentaje"></div>
+        </div>
+      </div>
+      }
+    </div>
+  </section>
+
+  <!-- Comidas -->
+  @if (grupos().length === 0) {
+  <div class="flex flex-col items-center text-center mt-8 px-6" data-test="diario-vacio">
+    <ion-icon [icon]="iconComida" class="text-gray-400 text-5xl mb-2"></ion-icon>
+    <p class="font-bold text-gray-800">{{ esHoy() ? 'Aún no anotas comidas hoy' : 'No hay comidas en este día' }}</p>
+    <p class="text-sm text-gray-500 mt-1 mb-3">
+      Al terminar una receta puedes sumarla a tu diario. Para lo demás, usa el botón +.
+    </p>
+    <ion-button fill="outline" color="success" shape="round" size="small" (click)="abrirRecetas()">Ver recetas</ion-button>
+  </div>
+  } @else {
+  @for (grupo of grupos(); track grupo.tipo) {
+  <div class="flex items-baseline justify-between mt-3 mb-1">
+    <h2 class="text-sm font-black uppercase tracking-wide text-gray-600">{{ grupo.tipo }}</h2>
+    <span class="text-sm font-bold text-gray-700">{{ grupo.calorias }} kcal</span>
+  </div>
+  <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+    @for (consumo of grupo.consumos; track consumo.consumoId) {
+    <div class="flex items-center px-3 py-2 border-b border-gray-100 last:border-b-0" data-test="consumo">
+      <div class="flex-1 min-w-0">
+        <p class="font-semibold text-gray-900 truncate">{{ nombreConsumo(consumo) }}</p>
+        <p class="text-xs text-gray-500">
+          {{ consumo.calorias }} kcal · P {{ consumo.proteinas }} · C {{ consumo.carbohidratos }} · G {{ consumo.grasas }} g
+        </p>
+      </div>
+      <ion-button fill="clear" color="medium" size="small" (click)="confirmarEliminar(consumo)"
+                  [attr.aria-label]="'Quitar ' + nombreConsumo(consumo)">
+        <ion-icon [icon]="iconEliminar" slot="icon-only"></ion-icon>
+      </ion-button>
+    </div>
+    }
+  </div>
+  }
+  }
+  <div class="h-20"></div>
+  }
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button color="success" (click)="abrirRegistrar()" aria-label="Anotar comida" data-test="anotar">
+      <ion-icon [icon]="iconAgregar"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+</ion-content>

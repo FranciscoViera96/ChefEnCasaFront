@@ -35,13 +35,19 @@ Estado: ✅ hecho · 🚧 en curso · ⏳ pendiente. "API" indica que hace falta
 - ⏳ Consumir a mano una parte de un lote (hoy se hace editando la cantidad).
 - ⏳ API + front: marcar como "se botó" para medir el desperdicio evitado, con un panel de "alimentos salvados este mes".
 
-## Etapa 7: Seguimiento nutricional
-- ⏳ Registrar comidas: automático al completar una receta (calorías por porción) o a mano.
-- ⏳ Panel del día: calorías consumidas frente a la meta y al máximo, y macros.
-- ⏳ Gráficos semanales, mensuales y anuales de calorías y peso.
-- ⏳ API:
-  - Resúmenes por rango de fechas, calculados en la **hora local** del usuario (hoy el resumen diario usa el día UTC).
-  - Endpoint del historial de peso: la tabla `HistorialPeso` existe, pero no tiene endpoint.
+## Etapa 7: Seguimiento nutricional ✅
+- ✅ **Mi diario** (`/tabs/perfil/diario`):
+  - Calorías del día frente a la meta y al máximo (mantención), y macros frente a sus objetivos.
+  - Comidas agrupadas por tipo: desayuno, almuerzo, once, cena y snack.
+  - Navegación por días, anotar a mano y quitar comidas.
+- ✅ Anotar una receta: botón "Anotar 1 porción en mi diario" en el detalle y opción al terminar de cocinar. La API calcula calorías y macros desde la receta.
+- ✅ **Mi progreso** (`/tabs/perfil/progreso`): calorías y peso de la semana, el mes o el año, con la meta y el máximo como referencia.
+- ✅ Registrar peso: actualiza el perfil y recalcula las metas.
+- ✅ API:
+  - Diario, resúmenes por rango (día o mes) y peso.
+  - Todo se agrupa por el **día local** del usuario: el cliente envía su fecha y hora local.
+- ⏳ Elegir porciones al anotar una receta (hoy es 1; la API ya acepta `porciones`).
+- ⏳ Buscar alimentos comunes (plátano, pan…) con calorías conocidas, para no escribirlas a mano.
 
 ## Etapa 8: App nativa
 - ⏳ Capacitor (Android e iOS).

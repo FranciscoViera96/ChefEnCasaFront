@@ -1,0 +1,80 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="success">
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/perfil/diario" text="" class="text-white"></ion-back-button>
+    </ion-buttons>
+    <ion-title class="font-black text-white text-xl">Mi progreso</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding" style="--background: #f3f4f6;">
+  <ion-segment [value]="periodo()" (ionChange)="cambiarPeriodo($event)" mode="ios" class="mb-4 bg-white">
+    @for (p of periodos; track p.valor) {
+    <ion-segment-button [value]="p.valor"><ion-label>{{ p.texto }}</ion-label></ion-segment-button>
+    }
+  </ion-segment>
+
+  @if (cargando()) {
+  <div class="flex justify-center mt-20"><ion-spinner name="crescent" color="success"></ion-spinner></div>
+  } @else if (mensajeError(); as mensaje) {
+  <div class="flex flex-col items-center justify-center mt-20 text-center">
+    <ion-icon [icon]="iconAlerta" class="text-red-500 text-5xl mb-2"></ion-icon>
+    <p class="text-gray-700 font-medium mb-4">{{ mensaje }}</p>
+    <ion-button color="success" (click)="cargar()">
+      <ion-icon [icon]="iconReintentar" slot="start"></ion-icon>
+      Reintentar
+    </ion-button>
+  </div>
+  } @else {
+
+  <!-- Calorías -->
+  <section class="bg-white rounded-2xl shadow-sm p-4 mb-4" data-test="seccion-calorias">
+    <h2 class="text-lg font-black text-gray-900 m-0">{{ periodo() === 'anio' ? 'Calorías: promedio diario por mes' : 'Calorías por día' }}</h2>
+    @if (hayCalorias()) {
+    <p class="text-sm text-gray-600 mt-1" data-test="resumen-calorias">
+      Promedio <b class="text-gray-900">{{ formatear(promedio()) }} kcal</b> al día
+      @if (enMeta(); as m) { · {{ m.enMeta }} de {{ m.registrados }} días dentro de tu meta }
+    </p>
+    <app-grafico-barras class="mt-6" [puntos]="puntosCalorias()" [referencias]="referencias()" unidad="kcal"
+                        [descripcion]="periodo() === 'anio' ? 'Promedio diario de calorías por mes' : 'Calorías por día'" />
+    } @else {
+    <div class="text-center py-6" data-test="sin-calorias">
+      <p class="text-gray-600 text-sm mb-3">No hay comidas registradas en este período.</p>
+      <ion-button size="small" fill="outline" color="success" shape="round" (click)="abrirDiario()">Ir a mi diario</ion-button>
+    </div>
+    }
+  </section>
+
+  <!-- Peso -->
+  <section class="bg-white rounded-2xl shadow-sm p-4" data-test="seccion-peso">
+    <div class="flex items-start justify-between">
+      <div>
+        <h2 class="text-lg font-black text-gray-900 m-0">Peso (kg)</h2>
+        @if (pesoActual(); as actual) {
+        <p class="text-sm text-gray-600 mt-1" data-test="resumen-peso">
+          Último: <b class="text-gray-900">{{ formatear(actual, 1) }} kg</b>
+          @if (cambioPeso(); as cambio) {
+          · {{ cambio > 0 ? '+' : '' }}{{ formatear(cambio, 1) }} kg en el período
+          } @else if (cambioPeso() === 0) {
+          · sin cambios en el período
+          }
+        </p>
+        }
+      </div>
+      <ion-button size="small" color="success" shape="round" (click)="abrirRegistrarPeso()" data-test="registrar-peso">
+        <ion-icon [icon]="iconAgregar" slot="start"></ion-icon>
+        Registrar
+      </ion-button>
+    </div>
+
+    @if (puntosPeso().length > 0) {
+    <app-grafico-linea class="mt-6" [puntos]="puntosPeso()" [dominioX]="dominioPeso()" [marcasX]="marcasPeso()"
+                       unidad="kg" descripcion="Peso en el período" />
+    } @else {
+    <p class="text-gray-600 text-sm text-center py-6" data-test="sin-peso">
+      Registra tu peso de vez en cuando para ver cómo cambia.
+    </p>
+    }
+  </section>
+  }
+</ion-content>

@@ -6,6 +6,7 @@ import { of, throwError } from 'rxjs';
 
 import { PerfilSalud, PerfilUsuario } from '../../../core/models';
 import { AuthService } from '../../../core/services/auth/auth.service';
+import { DiarioService } from '../../../core/services/diario/diario.service';
 import { SaludService } from '../../../core/services/salud/salud.service';
 import { UsuarioService } from '../../../core/services/usuario/usuario.service';
 import { AuthStore } from '../../../core/store/auth.store';
@@ -29,6 +30,7 @@ describe('PerfilDetalleComponent', () => {
   let logout: ReturnType<typeof vi.fn>;
   let crearModal: ReturnType<typeof vi.fn>;
   let obtenerSalud: ReturnType<typeof vi.fn>;
+  let resumenDiario: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     localStorage.clear();
@@ -36,6 +38,10 @@ describe('PerfilDetalleComponent', () => {
     logout = vi.fn().mockReturnValue(of(undefined));
     crearModal = vi.fn();
     obtenerSalud = vi.fn().mockReturnValue(of(null));
+    resumenDiario = vi.fn().mockReturnValue(
+      of({ fecha: '', totalCalorias: 900, totalProteinas: 0, totalCarbohidratos: 0, totalGrasas: 0, caloriasRestantes: 900,
+        tienePerfil: true, metaCalorias: 1800, caloriasMantencion: 2300, objetivoProteinas: 0, objetivoCarbohidratos: 0, objetivoGrasas: 0 })
+    );
     TestBed.configureTestingModule({
       imports: [PerfilDetalleComponent],
       providers: [
@@ -43,7 +49,8 @@ describe('PerfilDetalleComponent', () => {
         provideRouter([]),
         { provide: UsuarioService, useValue: { obtenerPerfil } },
         { provide: AuthService, useValue: { logout } },
-        { provide: SaludService, useValue: { obtenerPerfil: obtenerSalud } }
+        { provide: SaludService, useValue: { obtenerPerfil: obtenerSalud } },
+        { provide: DiarioService, useValue: { resumenDiario } }
       ]
     });
     TestBed.overrideProvider(ModalController, { useValue: { create: crearModal } });

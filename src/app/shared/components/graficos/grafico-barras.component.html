@@ -1,0 +1,60 @@
+<div class="relative">
+  @if (tooltip(); as t) {
+  <div class="absolute -top-2 z-10 -translate-x-1/2 -translate-y-full pointer-events-none bg-gray-900 text-white text-xs rounded-lg px-2 py-1 shadow whitespace-nowrap"
+       [style.left.%]="t.izquierda" data-test="tooltip">
+    <p class="font-semibold">{{ t.titulo }}</p>
+    <p>{{ t.valor === null ? 'Sin registros' : formatear(t.valor) + ' ' + unidad() }}</p>
+    @if (t.detalle) { <p class="text-gray-300">{{ t.detalle }}</p> }
+  </div>
+  }
+
+  <svg [attr.viewBox]="'0 0 ' + ancho + ' ' + alto" class="w-full h-auto select-none" role="img"
+       [attr.aria-label]="descripcion()" (mouseleave)="seleccionar(null)">
+    <!-- Cuadrícula y eje Y (recesivos) -->
+    @for (t of ticks(); track t.valor) {
+    <line [attr.x1]="m.izquierda" [attr.x2]="ancho - m.derecha" [attr.y1]="t.y" [attr.y2]="t.y" stroke="#e5e7eb" stroke-width="1" />
+    <text [attr.x]="m.izquierda - 4" [attr.y]="t.y + 3" text-anchor="end" font-size="9" fill="#6b7280"
+          style="font-variant-numeric: tabular-nums">{{ formatear(t.valor) }}</text>
+    }
+
+    <!-- Columnas -->
+    @for (b of barras(); track b.indice) {
+    @if (b.trazo) {
+    <path [attr.d]="b.trazo" [attr.fill]="seleccionado() === b.indice ? '#15803d' : '#22c55e'" />
+    }
+    @if (b.mostrarEtiqueta) {
+    <text [attr.x]="b.centro" [attr.y]="alto - 6" text-anchor="middle" font-size="9" fill="#6b7280">{{ b.punto.etiqueta }}</text>
+    }
+    }
+
+    <!-- Referencias (meta, máximo) -->
+    @for (r of lineas(); track r.etiqueta) {
+    <line [attr.x1]="m.izquierda" [attr.x2]="ancho - m.derecha" [attr.y1]="r.y" [attr.y2]="r.y"
+          [attr.stroke]="r.fuerte ? '#374151' : '#9ca3af'" stroke-width="1" />
+    <!-- Halo blanco: la etiqueta se lee aunque cruce una columna -->
+    <text [attr.x]="ancho - m.derecha" [attr.y]="r.yTexto" text-anchor="end" font-size="9" font-weight="600"
+          stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke"
+          [attr.fill]="r.fuerte ? '#374151' : '#6b7280'">{{ r.etiqueta }} {{ formatear(r.valor) }}</text>
+    }
+
+    <!-- Áreas de toque: toda la franja, más grande que la columna -->
+    @for (b of barras(); track b.indice) {
+    <rect [attr.x]="b.banda.x" [attr.y]="m.arriba" [attr.width]="b.banda.ancho" [attr.height]="base - m.arriba"
+          fill="transparent" tabindex="0" class="outline-none cursor-pointer"
+          [attr.aria-label]="b.punto.titulo + ': ' + (b.punto.valor === null ? 'sin registros' : formatear(b.punto.valor) + ' ' + unidad())"
+          (mouseenter)="seleccionar(b.indice)" (click)="seleccionar(b.indice)" (focus)="seleccionar(b.indice)"
+          (blur)="seleccionar(null)" data-test="franja" />
+    }
+    <line [attr.x1]="m.izquierda" [attr.x2]="ancho - m.derecha" [attr.y1]="base" [attr.y2]="base" stroke="#d1d5db" stroke-width="1" />
+  </svg>
+
+  <!-- Los mismos datos como tabla, para lectores de pantalla -->
+  <table class="sr-only">
+    <caption>{{ descripcion() }}</caption>
+    <tbody>
+      @for (p of puntos(); track $index) {
+      <tr><th scope="row">{{ p.titulo }}</th><td>{{ p.valor === null ? 'Sin registros' : formatear(p.valor) + ' ' + unidad() }}</td></tr>
+      }
+    </tbody>
+  </table>
+</div>

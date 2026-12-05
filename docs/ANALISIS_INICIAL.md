@@ -340,3 +340,50 @@ Ver [`HOJA_DE_RUTA.md`](HOJA_DE_RUTA.md).
 - La pantalla de administración para cambiar el umbral no existe en el front: por ahora se cambia con Swagger.
 - `GET /Admin/configuracion` no exige rol de administrador porque la API aún no valida el JWT (ver sección 9).
 - Siguiente en la hoja de ruta: medir el desperdicio ("se botó") y ordenar Recomendados por reputación o comentarios.
+
+## 14. Etapa 7: seguimiento nutricional
+
+### Qué se agregó
+| Pantalla | Ruta | Endpoints |
+|---|---|---|
+| Mi diario | `/tabs/perfil/diario` | `GET /PerfilSalud/{id}/resumen-diario?fecha=`, `GET /PerfilSalud/{id}/consumos?fecha=`, `POST /PerfilSalud/{id}/consumo`, `DELETE /PerfilSalud/{id}/consumos/{consumoId}` |
+| Mi progreso | `/tabs/perfil/progreso` | `GET /PerfilSalud/{id}/historial-calorias?desde=&hasta=&agrupacion=dia\|mes`, `GET` y `POST /PerfilSalud/{id}/peso` |
+| Tarjeta "Mi diario" en el perfil | `/tabs/perfil` | `GET /PerfilSalud/{id}/resumen-diario?fecha=` |
+| Detalle de receta: anotar 1 porción | `/tabs/recetas/:id` | `POST /PerfilSalud/{id}/consumo` con `recetaId` |
+
+- **Día local:**
+  - El front envía la fecha y hora local sin zona (`2026-12-04T22:15:00`) y consulta por `YYYY-MM-DD` local.
+  - Así, una once a las 22:00 en Chile cuenta para ese día, aunque en UTC ya sea el siguiente. Antes, el resumen usaba el día UTC.
+- **Meta y máximo:**
+  - La barra de calorías termina en el máximo (mantención) y una línea marca la meta.
+  - Entre la meta y el máximo el estado es ámbar ("sobre tu meta, bajo tu máximo"); sobre el máximo es rojo.
+- **Gráficos** (`shared/components/graficos`, SVG propio, sin librerías):
+  - Columnas de calorías y línea de peso: una serie por gráfico.
+  - Líneas de referencia rotuladas (meta, máximo).
+  - Tooltip al tocar.
+  - Tabla oculta para lectores de pantalla.
+  - Los días sin registros quedan como hueco, no como cero.
+- **Año:** promedio diario por mes, contando solo los días con registros.
+- **Peso:** registrarlo actualiza el perfil y recalcula las metas (lo hace la API).
+
+### Cambios en la API (rama `claude/affectionate-goodall-lhx731` de chefencasa-back)
+- Endpoints de la tabla. `POST /consumo` ahora acepta `fechaLocal` y `porciones`.
+- Validación:
+  - Tipo de comida (Desayuno, Almuerzo, Once, Cena o Snack).
+  - Calorías entre 0 y 10.000 y macros hasta 1000 g.
+  - Porciones entre 0,25 y 20.
+  - Fechas no futuras ni de más de 400 días.
+  - Peso en el mismo rango que el perfil.
+- Con `recetaId`, la API calcula las calorías y los macros de la receta; el cliente no las decide.
+- Reglas puras en `DiarioNutricional`, con tests (servicio con EF InMemory).
+- **No requiere migraciones:** las tablas `CONSUMOS_DIARIOS` e `HISTORIALES_PESO` ya existían.
+
+### Hallazgo corregido durante la prueba en el navegador
+- Ionic entrega las `componentProps` de un modal asignándolas directamente sobre la instancia.
+- Un `input()` de signal queda reemplazado por el valor y `this.dia()` falla.
+- Los modales deben usar `@Input()` común; el spec ahora lo simula igual que Ionic.
+
+### Pendiente o a decidir
+- Los consumos guardados antes de esta etapa tienen la hora en UTC: algunos pueden aparecer en el día siguiente.
+- Al anotar una receta se registra 1 porción. Elegir la cantidad requiere un selector.
+

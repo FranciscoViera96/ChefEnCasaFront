@@ -81,6 +81,30 @@
   </button>
   }
 
+  <!-- Diario de hoy -->
+  <button type="button" class="w-full text-left bg-white rounded-2xl shadow-sm p-4 mt-4 flex items-center"
+          (click)="abrirDiario()" data-test="tarjeta-diario">
+    <ion-icon [icon]="iconDiario" class="text-green-600 text-3xl mr-3 shrink-0"></ion-icon>
+    <div class="flex-1 min-w-0">
+      <p class="font-black text-gray-900">Mi diario</p>
+      @if (hoy(); as r) {
+      <p class="text-sm text-gray-700"><b>{{ r.totalCalorias }}</b> de {{ r.metaCalorias }} kcal hoy</p>
+      @if (caloriasHoy(); as c) {
+      <div class="h-1.5 rounded-full bg-gray-100 mt-1 overflow-hidden">
+        <div class="h-full rounded-full"
+             [class.bg-green-500]="c.estado === 'bajo-meta' || c.estado === 'sin-registros'"
+             [class.bg-amber-400]="c.estado === 'sobre-meta'"
+             [class.bg-red-500]="c.estado === 'sobre-maximo'"
+             [style.width.%]="c.porcentajeMeta"></div>
+      </div>
+      }
+      } @else {
+      <p class="text-sm text-gray-600">Anota lo que comes y mira tu progreso.</p>
+      }
+    </div>
+    <ion-icon [icon]="iconIr" class="text-gray-400 text-xl shrink-0"></ion-icon>
+  </button>
+
   <!-- Estadísticas -->
   <div class="grid grid-cols-2 gap-3 mt-4">
     <div class="bg-white rounded-2xl shadow-sm p-4 flex flex-col items-center">

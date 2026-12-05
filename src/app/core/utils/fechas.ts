@@ -18,6 +18,12 @@ export function aFechaLocal(fecha: Date): string {
   return `${anio}-${mes}-${dia}`;
 }
 
+/** Fecha y hora local como `YYYY-MM-DDTHH:mm:ss` (sin zona): así la API agrupa por el día del usuario. */
+export function aFechaHoraLocal(fecha: Date): string {
+  const hora = [fecha.getHours(), fecha.getMinutes(), fecha.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
+  return `${aFechaLocal(fecha)}T${hora}`;
+}
+
 /**
  * Convierte el valor de la API a una fecha local a medianoche.
  * - Si trae zona horaria (`Z` u offset) se respeta y se toma el día local.

@@ -1,0 +1,48 @@
+<div class="relative">
+  @if (tooltip(); as t) {
+  <div class="absolute -top-2 z-10 -translate-x-1/2 -translate-y-full pointer-events-none bg-gray-900 text-white text-xs rounded-lg px-2 py-1 shadow whitespace-nowrap"
+       [style.left.%]="t.izquierda" data-test="tooltip">
+    <p class="font-semibold">{{ t.punto.titulo }}</p>
+    <p>{{ formatear(t.punto.valor) }} {{ unidad() }}</p>
+  </div>
+  }
+
+  <svg [attr.viewBox]="'0 0 ' + ancho + ' ' + alto" class="w-full h-auto select-none" role="img"
+       [attr.aria-label]="descripcion()" (mouseleave)="seleccionar(null)">
+    @for (t of ticks(); track t.valor) {
+    <line [attr.x1]="m.izquierda" [attr.x2]="ancho - m.derecha" [attr.y1]="t.y" [attr.y2]="t.y" stroke="#e5e7eb" stroke-width="1" />
+    <text [attr.x]="m.izquierda - 4" [attr.y]="t.y + 3" text-anchor="end" font-size="9" fill="#6b7280"
+          style="font-variant-numeric: tabular-nums">{{ formatear(t.valor) }}</text>
+    }
+    @for (t of marcasEje(); track t.x) {
+    <text [attr.x]="t.px" [attr.y]="alto - 6" text-anchor="middle" font-size="9" fill="#6b7280">{{ t.texto }}</text>
+    }
+
+    @if (tooltip(); as t) {
+    <line [attr.x1]="t.cx" [attr.x2]="t.cx" [attr.y1]="m.arriba" [attr.y2]="base" stroke="#9ca3af" stroke-width="1" />
+    }
+
+    <path [attr.d]="trazo()" fill="none" stroke="#16a34a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    @for (p of marcadores(); track p.punto.x; let i = $index) {
+    <circle [attr.cx]="p.cx" [attr.cy]="p.cy" [attr.r]="seleccionado() === i ? 5 : 4" fill="#16a34a" stroke="#ffffff" stroke-width="2" />
+    }
+
+    @for (z of zonas(); track z.indice) {
+    <rect [attr.x]="z.x" [attr.y]="m.arriba" [attr.width]="z.ancho" [attr.height]="base - m.arriba" fill="transparent"
+          tabindex="0" class="outline-none cursor-pointer"
+          [attr.aria-label]="marcadores()[z.indice].punto.titulo + ': ' + formatear(marcadores()[z.indice].punto.valor) + ' ' + unidad()"
+          (mouseenter)="seleccionar(z.indice)" (click)="seleccionar(z.indice)" (focus)="seleccionar(z.indice)"
+          (blur)="seleccionar(null)" data-test="zona" />
+    }
+    <line [attr.x1]="m.izquierda" [attr.x2]="ancho - m.derecha" [attr.y1]="base" [attr.y2]="base" stroke="#d1d5db" stroke-width="1" />
+  </svg>
+
+  <table class="sr-only">
+    <caption>{{ descripcion() }}</caption>
+    <tbody>
+      @for (p of marcadores(); track p.punto.x) {
+      <tr><th scope="row">{{ p.punto.titulo }}</th><td>{{ formatear(p.punto.valor) }} {{ unidad() }}</td></tr>
+      }
+    </tbody>
+  </table>
+</div>

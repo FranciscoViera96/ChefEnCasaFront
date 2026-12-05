@@ -1,4 +1,4 @@
-import { aFechaLocal, diasEntre, parsearFechaLocal, sumarDias } from './fechas';
+import { aFechaLocal, diasEntre, parsearFechaLocal, sumarDias, aFechaHoraLocal } from './fechas';
 
 describe('fechas', () => {
   it('aFechaLocal usa la fecha local, no la UTC', () => {
@@ -36,5 +36,11 @@ describe('fechas', () => {
     const original = new Date(2026, 0, 31);
     expect(aFechaLocal(sumarDias(original, 1))).toBe('2026-02-01');
     expect(original.getDate()).toBe(31);
+  });
+});
+
+describe('aFechaHoraLocal', () => {
+  it('formatea la hora local sin zona', () => {
+    expect(aFechaHoraLocal(new Date(2026, 11, 4, 23, 5, 9))).toBe('2026-12-04T23:05:09');
   });
 });

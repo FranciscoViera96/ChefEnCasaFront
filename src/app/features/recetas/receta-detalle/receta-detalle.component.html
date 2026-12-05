@@ -67,6 +67,7 @@
     <div class="flex items-center mb-3">
       <ion-icon [icon]="iconNutrition" class="text-green-600 text-2xl mr-2"></ion-icon>
       <h2 class="text-xl font-black text-gray-900">Información nutricional</h2>
+      <span class="text-xs text-gray-500 ml-2">por porción</span>
     </div>
     <div class="grid grid-cols-4 gap-2 bg-white rounded-2xl shadow-sm p-3 text-center">
       <div>
@@ -86,6 +87,11 @@
         <p class="font-bold text-gray-900">{{ receta.grasas || 0 }}g</p>
       </div>
     </div>
+    <ion-button fill="clear" color="success" size="small" class="mt-1" (click)="anotarEnDiario()"
+                [disabled]="anotando()" data-test="anotar-diario">
+      <ion-icon [icon]="iconDiario" slot="start"></ion-icon>
+      Anotar 1 porción en mi diario
+    </ion-button>
   </div>
   }
 

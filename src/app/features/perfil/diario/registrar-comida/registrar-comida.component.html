@@ -1,0 +1,57 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar color="success">
+    <ion-buttons slot="start">
+      <ion-button (click)="cerrar(false)" aria-label="Cerrar">
+        <ion-icon [icon]="iconCerrar" class="text-white text-2xl"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+    <ion-title class="font-black text-white text-xl">Anotar comida</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding" style="--background: #f3f4f6;">
+  <form [formGroup]="form" (ngSubmit)="guardar()" class="bg-white rounded-2xl shadow-sm p-4">
+
+    <p class="text-sm font-bold text-gray-700 mb-2">¿Qué comida fue?</p>
+    <div class="grid grid-cols-3 gap-2 mb-4" role="radiogroup" aria-label="Tipo de comida">
+      @for (tipo of tipos; track tipo) {
+      @let elegido = form.controls.tipoComida.value === tipo;
+      <button type="button" role="radio" [attr.aria-checked]="elegido" (click)="form.controls.tipoComida.setValue(tipo)"
+              class="rounded-xl border border-solid py-2 text-sm font-semibold"
+              [class.bg-green-600]="elegido" [class.text-white]="elegido" [class.border-green-600]="elegido"
+              [class.bg-white]="!elegido" [class.text-gray-700]="!elegido" [class.border-gray-300]="!elegido"
+              [attr.data-test]="'tipo-' + tipo">
+        {{ tipo }}
+      </button>
+      }
+    </div>
+
+    <ion-input label="¿Qué comiste?" labelPlacement="stacked" fill="outline" color="success" mode="md"
+               formControlName="descripcion" placeholder="Ej.: 1 plátano, sándwich de pollo" [maxlength]="200"
+               errorText="Escribe qué comiste." class="mb-4" data-test="descripcion">
+    </ion-input>
+
+    <ion-input label="Calorías (kcal)" labelPlacement="stacked" fill="outline" color="success" mode="md"
+               type="number" inputmode="numeric" formControlName="calorias" [min]="0" [max]="maxCalorias"
+               [errorText]="'Entre 0 y ' + maxCalorias + ' kcal.'" class="mb-4" data-test="calorias">
+    </ion-input>
+
+    <p class="text-sm font-bold text-gray-700 mb-2">Macros en gramos <span class="font-normal text-gray-500">(opcional)</span></p>
+    <div class="flex gap-2">
+      <ion-input label="Proteínas" labelPlacement="stacked" fill="outline" color="success" mode="md"
+                 type="number" inputmode="decimal" formControlName="proteinas" [min]="0" [max]="maxMacro" class="flex-1">
+      </ion-input>
+      <ion-input label="Carbos" labelPlacement="stacked" fill="outline" color="success" mode="md"
+                 type="number" inputmode="decimal" formControlName="carbohidratos" [min]="0" [max]="maxMacro" class="flex-1">
+      </ion-input>
+      <ion-input label="Grasas" labelPlacement="stacked" fill="outline" color="success" mode="md"
+                 type="number" inputmode="decimal" formControlName="grasas" [min]="0" [max]="maxMacro" class="flex-1">
+      </ion-input>
+    </div>
+
+    <ion-button type="submit" expand="block" color="success" shape="round" class="mt-6" [disabled]="guardando()"
+                data-test="guardar-comida">
+      @if (guardando()) { <ion-spinner name="dots"></ion-spinner> } @else { Guardar }
+    </ion-button>
+  </form>
+</ion-content>
